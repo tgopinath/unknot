@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Unknot</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#0d1020;--surface:#161a30;--surface2:#1d2240;--ink:#eef1ff;--muted:#8a90b8;--accent:#ffcc4d;--accent-ink:#1a1400;--bad:#ff4d5e;--good:#4ade80;--line:rgba(255,255,255,.08);
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+  --r:18px;
+  font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+input{font:inherit;font-size:16px;color:var(--ink)}
+svg{display:block}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.active{display:flex}
+
+/* app bar */
+.appbar{flex:none;display:flex;align-items:center;gap:8px;padding:calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px) 8px calc(var(--safe-l) + 12px);min-height:56px}
+.appbar h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;flex:1;display:flex;align-items:center;gap:10px}
+.appbar .title{flex:1;text-align:center;font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--surface);position:relative;flex:none}
+.icon-btn:active{transform:scale(.94)}
+.icon-btn .badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.icon-btn[disabled]{opacity:.4}
+
+/* tabs */
+.tab-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px calc(var(--safe-r) + 16px) 24px calc(var(--safe-l) + 16px)}
+.tab{display:none;max-width:560px;margin:0 auto}
+.tab.active{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px calc(var(--safe-r) + 6px) calc(var(--safe-b) + 6px) calc(var(--safe-l) + 6px)}
+.tabbar button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;min-height:52px;font-size:11px;font-weight:700;color:var(--muted);border-radius:14px}
+.tabbar button.on{color:var(--ink)}
+.tabbar button.on .ti{background:var(--accent);color:var(--accent-ink)}
+.tabbar .ti{width:52px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .2s}
+
+/* cards */
+.card{background:var(--surface);border-radius:var(--r);padding:16px;margin:12px 0}
+.card h2{margin:0 0 4px;font-size:17px;font-weight:800}
+.card p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+.sec-title{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 4px 8px}
+.hero{background:linear-gradient(135deg,var(--surface2),var(--surface));position:relative;overflow:hidden;padding:20px}
+.hero .lvl{font-size:13px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.hero .big{font-size:40px;font-weight:900;letter-spacing:-.03em;line-height:1.05;margin:4px 0 2px}
+.hero canvas{position:absolute;right:-10px;top:-10px;width:150px;height:150px;opacity:.9;pointer-events:none}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:16px;padding:0 20px;font-weight:800;font-size:16px;background:var(--surface2);width:100%}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn:active{transform:scale(.97)}
+.btn.sm{min-height:44px;font-size:14px;width:auto;padding:0 16px}
+.row{display:flex;gap:10px;align-items:center}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;background:var(--surface2);font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+.chip.on{background:var(--accent);color:var(--accent-ink)}
+.chip .dot{width:8px;height:8px;border-radius:50%}
+
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
+.lv{aspect-ratio:1;border-radius:16px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:18px;gap:2px}
+.lv .st{font-size:9px;letter-spacing:1px;color:var(--accent)}
+.lv.cur{outline:2px solid var(--accent)}
+.lv.lock{opacity:.35}
+
+.mode{display:flex;gap:14px;align-items:center;text-align:left;width:100%}
+.mode .mi{width:52px;height:52px;border-radius:16px;background:var(--surface2);display:grid;place-items:center;flex:none;color:var(--accent)}
+.mode .mt{flex:1}
+.mode .mt b{display:block;font-size:16px}
+.mode .mt span{color:var(--muted);font-size:13px}
+.names{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.names .nr{display:flex;gap:8px;align-items:center}
+.names input{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);padding:0 12px;outline:none}
+.names input:focus{border-color:var(--accent)}
+
+.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:4px 0;border-bottom:1px solid var(--line)}
+.setting:last-child{border-bottom:0}
+.setting label{font-weight:700;font-size:15px}
+.setting small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+.tog{width:52px;height:32px;border-radius:16px;background:var(--surface2);position:relative;flex:none;transition:background .2s}
+.tog::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:var(--muted);transition:all .2s}
+.tog.on{background:var(--accent)}
+.tog.on::after{left:23px;background:var(--accent-ink)}
+.slider{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.slider .sl{display:flex;justify-content:space-between;font-weight:700;font-size:14px}
+.slider .sl b{color:var(--accent)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--bg)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--accent);margin-top:-10px;border:3px solid var(--surface)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--bg)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--accent);border:3px solid var(--surface)}
+.swatches{display:flex;gap:10px;flex-wrap:wrap;padding:10px 0}
+.sw{width:48px;height:48px;border-radius:14px;border:3px solid transparent;position:relative;overflow:hidden}
+.sw.on{border-color:var(--accent)}
+.sw i{position:absolute;left:8px;right:8px;top:50%;height:4px;border-radius:2px;margin-top:-2px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--surface);border-radius:16px;padding:14px}
+.stat b{display:block;font-size:26px;font-weight:900;letter-spacing:-.02em}
+.stat span{font-size:12px;color:var(--muted);font-weight:700}
+.dtable{width:100%;border-collapse:collapse;font-size:14px}
+.dtable td,.dtable th{padding:10px 4px;text-align:left;border-bottom:1px solid var(--line)}
+.dtable th{color:var(--muted);font-size:12px;font-weight:800;text-transform:uppercase}
+.dtable td:not(:first-child),.dtable th:not(:first-child){text-align:right}
+
+/* play screen */
+#play{background:var(--bg)}
+.boards{flex:1;display:flex;flex-direction:column;min-height:0;position:relative;padding:0 calc(var(--safe-r)) calc(var(--safe-b)) calc(var(--safe-l))}
+.boards.split{display:grid;grid-template-rows:1fr 1fr;padding-top:var(--safe-t)}
+@media (min-aspect-ratio: 1/1){.boards.split{grid-template-rows:none;grid-template-columns:1fr 1fr}}
+.panel{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;position:relative}
+.panel.rot{transform:rotate(180deg)}
+.boards.split .panel+.panel{border-top:2px dashed var(--line)}
+@media (min-aspect-ratio: 1/1){.boards.split .panel+.panel{border-top:0;border-left:2px dashed var(--line)}}
+.pstat{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;min-height:52px}
+.pname{font-weight:900;font-size:15px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hearts{display:flex;gap:2px;color:var(--bad)}
+.hearts svg{width:18px;height:18px}
+.hearts .gone{opacity:.2}
+.ptime{font-variant-numeric:tabular-nums;font-weight:800;font-size:15px;margin-left:auto}
+.pleft{font-size:13px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.phint{min-width:44px;height:40px;border-radius:12px;background:var(--surface);display:flex;align-items:center;gap:4px;padding:0 10px;font-weight:800;font-size:14px;color:var(--accent)}
+.phint[disabled]{opacity:.35}
+.pbar{flex:none;height:4px;margin:0 14px;border-radius:2px;background:var(--surface);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.bwrap{flex:1;min-height:0;position:relative}
+.bwrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.ptag{position:absolute;inset:0;display:none;place-items:center;pointer-events:none;z-index:2}
+.ptag span{font-size:34px;font-weight:900;padding:10px 22px;border-radius:18px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.panel.won .ptag,.panel.lost .ptag{display:grid}
+.panel.won .ptag span{color:var(--good)}
+.panel.lost .ptag span{color:var(--bad)}
+.quitfab{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:44px;height:44px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+
+/* overlay modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:20;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.overlay.show{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:480px;border-radius:26px 26px 0 0;padding:24px 20px calc(var(--safe-b) + 20px);animation:up .28s cubic-bezier(.2,.9,.3,1.2)}
+@media (min-width:600px){.overlay{align-items:center}.sheet{border-radius:26px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet h2{margin:0 0 6px;font-size:26px;font-weight:900;text-align:center;letter-spacing:-.02em}
+.sheet .sub{color:var(--muted);text-align:center;margin:0 0 18px;font-size:15px}
+.sheet .btns{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.stars{display:flex;justify-content:center;gap:6px;margin:4px 0 12px;color:var(--accent)}
+.stars svg{width:44px;height:44px}
+.stars .off{opacity:.18}
+.kv{display:flex;justify-content:space-around;text-align:center;margin:8px 0}
+.kv b{display:block;font-size:22px;font-weight:900}
+.kv span{font-size:12px;color:var(--muted);font-weight:700}
+.rank{display:flex;flex-direction:column;gap:8px}
+.rank .rr{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:14px;padding:12px 14px}
+.rank .pos{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:var(--surface);flex:none}
+.rank .rr.first .pos{background:var(--accent);color:var(--accent-ink)}
+.rank .nm{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .tm{font-variant-numeric:tabular-nums;font-weight:800}
+.rank .ms{font-size:12px;color:var(--muted)}
+
+/* countdown */
+.count{position:fixed;inset:0;display:none;z-index:15;pointer-events:none}
+.count.show{display:grid}
+.count .half{display:grid;place-items:center}
+.count .half span{font-size:110px;font-weight:900;color:var(--accent);text-shadow:0 8px 40px rgba(0,0,0,.5);animation:pop .9s ease}
+.count .half.rot{transform:rotate(180deg)}
+@keyframes pop{0%{transform:scale(1.8);opacity:0}25%{transform:scale(1);opacity:1}80%{opacity:1}100%{opacity:0;transform:scale(.8)}}
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 90px);transform:translateX(-50%);background:var(--surface2);padding:12px 18px;border-radius:14px;font-weight:700;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;font-size:14px}
+.toast.show{opacity:1}
+.how{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-top:10px;font-size:14px;color:var(--muted)}
+.how .n{width:26px;height:26px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:900;color:var(--ink);font-size:13px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HOME -->
+  <section id="home" class="screen active">
+    <header class="appbar">
+      <h1><span id="logoMark"></span>Unknot</h1>
+      <button class="icon-btn" id="soundBtn" aria-label="Sound"></button>
+    </header>
+    <main class="tab-body" id="tabBody">
+
+      <div class="tab active" id="tab-play">
+        <div class="card hero">
+          <canvas id="heroArt" width="300" height="300"></canvas>
+          <div class="lvl" id="heroDiff">Medium</div>
+          <div class="big" id="heroLevel">Level 1</div>
+          <p id="heroSub" style="margin-bottom:16px">Slide every arrow off the board.</p>
+          <button class="btn primary" id="playBtn">Play</button>
+        </div>
+        <div class="sec-title">Difficulty</div>
+        <div class="chips" id="diffChips"></div>
+        <div class="card" id="customCard" style="display:none"></div>
+        <div class="setting" style="border:0;padding:0 4px">
+          <label>Ramp up each level<small>Boards grow and arrows get longer as you go</small></label>
+          <button class="tog" id="rampTog" aria-label="Ramp up"></button>
+        </div>
+        <div class="sec-title">Levels</div>
+        <div class="levels" id="levelGrid"></div>
+        <div class="card">
+          <h2>How to play</h2>
+          <div class="how">
+            <span class="n">1</span><span>Tap an arrow. It slides out the way its head points.</span>
+            <span class="n">2</span><span>If another arrow is in the way, it bumps back and you lose a heart.</span>
+            <span class="n">3</span><span>Clear the board before your hearts run out. Fewer mistakes means more stars.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-versus">
+        <div class="sec-title" style="margin-top:8px">Match difficulty</div>
+        <div class="chips" id="vDiffChips"></div>
+        <p style="color:var(--muted);font-size:13px;margin:8px 4px 0">Every player gets the same board. First to clear it wins.</p>
+
+        <div class="card">
+          <button class="mode" id="modeDuo">
+            <span class="mi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M5 12h14"/><path d="M12 6v2M12 16v2"/></svg></span>
+            <span class="mt"><b>Face-off</b><span>2 players on one device: split screen, race at the same time</span></span>
+          </button>
+          <div class="names" id="duoNames"></div>
+          <button class="btn primary" style="margin-top:12px" id="startDuo">Start face-off</button>
+        </div>
+
+        <div class="card">
+          <button class="mode">
+            <span class="mi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="13" r="1.3" fill="currentColor"/><circle cx="15" cy="13" r="1.3" fill="currentColor"/></svg></span>
+            <span class="mt"><b>Race the bot</b><span>The bot plays a copy of your board. Beat it to the finish.</span></span>
+          </button>
+          <div class="chips" id="botChips" style="margin-top:12px"></div>
+          <button class="btn primary" style="margin-top:12px" id="startBot">Start race</button>
+        </div>
+
+        <div class="card">
+          <button class="mode">
+            <span class="mi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M14 15.5c.9-.6 1.9-1 3-1 2.8 0 5 2.2 5 5"/></svg></span>
+            <span class="mt"><b>Pass &amp; play</b><span>2–6 players take turns on the same board. Fastest time wins.</span></span>
+          </button>
+          <div class="names" id="passNames"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn sm" id="addPlayer">+ Add player</button>
+          </div>
+          <button class="btn primary" style="margin-top:12px" id="startPass">Start pass &amp; play</button>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-stats">
+        <div class="stats" style="margin-top:8px" id="statGrid"></div>
+        <div class="card">
+          <h2>By difficulty</h2>
+          <table class="dtable" id="diffTable"></table>
+        </div>
+        <div class="card">
+          <h2>Versus</h2>
+          <table class="dtable" id="vsTable"></table>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-settings">
+        <div class="card">
+          <h2>Theme</h2>
+          <div class="swatches" id="themeSw"></div>
+          <div class="setting"><label>Colorful arrows<small>Give each arrow its own color</small></label><button class="tog" data-key="colorful"></button></div>
+          <div class="setting"><label>Grid dots<small>Show faint dots in empty cells</small></label><button class="tog" data-key="dots"></button></div>
+        </div>
+        <div class="card">
+          <h2>Game</h2>
+          <div class="setting"><label>Sound</label><button class="tog" data-key="sound"></button></div>
+          <div class="setting"><label>Vibration</label><button class="tog" data-key="vibe"></button></div>
+          <div class="setting"><label>Face-to-face<small>Flip the top board in Face-off on phones</small></label><button class="tog" data-key="face"></button></div>
+          <div class="setting"><label>Show timer in levels</label><button class="tog" data-key="timer"></button></div>
+        </div>
+        <div class="card">
+          <h2>Data</h2>
+          <p style="margin-bottom:12px">Progress and stats are saved on this device only.</p>
+          <button class="btn" id="resetBtn" style="color:var(--bad)">Reset progress</button>
+        </div>
+      </div>
+
+    </main>
+    <nav class="tabbar" id="tabbar">
+      <button data-tab="play" class="on"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.2-6.5a1 1 0 0 0 0-1.7L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg></span>Play</button>
+      <button data-tab="versus"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l7 7M4 4v5M4 4h5"/><path d="M20 20l-7-7M20 20v-5M20 20h-5"/><path d="M20 4l-6 6M4 20l6-6"/></svg></span>Versus</button>
+      <button data-tab="stats"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span>Stats</button>
+      <button data-tab="settings"><span class="ti"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span>Settings</button>
+    </nav>
+  </section>
+
+  <!-- PLAY -->
+  <section id="play" class="screen">
+    <header class="appbar" id="playBar">
+      <button class="icon-btn" id="backBtn" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="title" id="playTitle">Level 1</div>
+      <button class="icon-btn" id="restartBtn" aria-label="Restart"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/></svg></button>
+    </header>
+    <div class="boards" id="boards"></div>
+  </section>
+</div>
+
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+<div class="count" id="count"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const h = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; return e; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- themes ---------- */
+const THEMES = {
+  night:  {name:'Night',  bg:'#0d1020', surface:'#161a30', surface2:'#1f2444', ink:'#eef1ff', muted:'#8a90b8', board:'#11152b', line:'#e6e9ff', accent:'#ffcc4d', accentInk:'#1a1400', dot:'rgba(255,255,255,.07)', colors:['#7dd3fc','#f9a8d4','#fde047','#86efac','#c4b5fd','#fdba74','#67e8f9']},
+  paper:  {name:'Paper',  bg:'#efeadf', surface:'#fbf8f1', surface2:'#e8e2d4', ink:'#1c1a17', muted:'#7a7366', board:'#fbf8f1', line:'#1c1a17', accent:'#e2552b', accentInk:'#ffffff', dot:'rgba(0,0,0,.09)', colors:['#d1495b','#00798c','#c88a12','#30638e','#6a4c93','#2a9d8f','#1c1a17']},
+  forest: {name:'Forest', bg:'#0b1d15', surface:'#12291f', surface2:'#1a3a2c', ink:'#e6f6ec', muted:'#86a897', board:'#0f2419', line:'#d8f3e2', accent:'#ffd166', accentInk:'#1d1500', dot:'rgba(255,255,255,.07)', colors:['#a7f3d0','#fde68a','#fca5a5','#93c5fd','#d9f99d','#f0abfc']},
+  ember:  {name:'Ember',  bg:'#1c0c0a', surface:'#2b1411', surface2:'#3d1d18', ink:'#ffece5', muted:'#b38a7f', board:'#241009', line:'#ffe2d6', accent:'#4de1c1', accentInk:'#00221b', dot:'rgba(255,255,255,.07)', colors:['#fdba74','#fca5a5','#fde047','#f9a8d4','#5eead4','#fcd34d']},
+  ocean:  {name:'Ocean',  bg:'#071a2d', surface:'#0d2742', surface2:'#143455', ink:'#e3f1ff', muted:'#7fa3c4', board:'#0a2138', line:'#dcefff', accent:'#ff8a5b', accentInk:'#2a0f00', dot:'rgba(255,255,255,.07)', colors:['#7dd3fc','#5eead4','#fde68a','#fda4af','#a5b4fc','#bef264']},
+  grape:  {name:'Grape',  bg:'#170e2b', surface:'#241645', surface2:'#311f5c', ink:'#f0e6ff', muted:'#a08cc8', board:'#1d1239', line:'#f0e6ff', accent:'#5eead4', accentInk:'#00201b', dot:'rgba(255,255,255,.07)', colors:['#f0abfc','#fde047','#5eead4','#fda4af','#93c5fd','#fdba74']},
+};
+const BAD = '#ff4d5e';
+
+/* ---------- difficulty ---------- */
+const PRESETS = {
+  easy:   {label:'Easy',   color:'#4ade80', cols:[5,8],   rows:[7,11],  len:[2,4],  turn:.22, open:[.95,.8], lives:5, hints:5},
+  medium: {label:'Medium', color:'#facc15', cols:[7,10],  rows:[9,14],  len:[2,6],  turn:.32, open:[.75,.55], lives:3, hints:3},
+  hard:   {label:'Hard',   color:'#fb923c', cols:[9,12],  rows:[12,17], len:[3,9],  turn:.42, open:[.5,.3], lives:3, hints:2},
+  expert: {label:'Expert', color:'#f43f5e', cols:[11,14], rows:[15,20], len:[3,14], turn:.55, open:[.3,.1], lives:1, hints:1},
+  custom: {label:'Custom', color:'#a78bfa'},
+};
+const DIFF_KEYS = Object.keys(PRESETS);
+const BOTS = {
+  rookie: {label:'Rookie', base:1500, err:.08},
+  pro:    {label:'Pro',    base:950,  err:.04},
+  master: {label:'Master', base:560,  err:.015},
+};
+
+/* ---------- state ---------- */
+const DEFAULT = {
+  diff:'medium', vdiff:'medium', bot:'pro', ramp:true, theme:'night', colorful:true, dots:true, sound:true, vibe:true, face:true, timer:true,
+  custom:{cols:9, rows:12, len:6, turn:40, tangle:40, lives:3, hints:3},
+  progress:{}, stats:{arrows:0, cleared:0, perfect:0, mistakes:0, matches:0, botWins:0, botLosses:0, duo:0, pass:0},
+  duoNames:['Player 1','Player 2'], passNames:['Player 1','Player 2','Player 3'],
+};
+let S;
+try { S = Object.assign(structuredClone(DEFAULT), JSON.parse(localStorage.getItem('unknot.v1') || '{}')); } catch (e) { S = structuredClone(DEFAULT); }
+S.custom = Object.assign({}, DEFAULT.custom, S.custom); S.stats = Object.assign({}, DEFAULT.stats, S.stats);
+const save = () => { try { localStorage.setItem('unknot.v1', JSON.stringify(S)); } catch (e) {} };
+const prog = d => (S.progress[d] ||= {unlocked:1, stars:{}, best:{}});
+const T = () => THEMES[S.theme] || THEMES.night;
+
+/* ---------- utils ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashStr(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const lerp=(a,b,t)=>a+(b-a)*t;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt = ms => { if (!isFinite(ms)) return '—'; const t = Math.max(0, ms) / 1000; const m = Math.floor(t / 60); const s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+let toastT; const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); };
+
+/* ---------- audio / haptics ---------- */
+let AC;
+function tone(f1, f2, dur, type = 'sine', vol = .07, delay = 0){
+  if (!S.sound) return;
+  try {
+    AC ||= new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t0); o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + dur + .02);
+  } catch (e) {}
+}
+const sfx = {
+  clear: () => tone(420 + Math.random()*80, 980, .13, 'triangle', .06),
+  bump: () => tone(190, 80, .22, 'square', .045),
+  win: () => { [523,659,784,1047].forEach((f,i) => tone(f, f*1.01, .22, 'triangle', .07, i*.09)); },
+  lose: () => { [392,330,262].forEach((f,i) => tone(f, f*.98, .25, 'sine', .07, i*.14)); },
+  tick: () => tone(660, 660, .08, 'sine', .06),
+  go: () => tone(880, 1320, .2, 'triangle', .08),
+};
+const buzz = p => { if (S.vibe && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
+
+/* ---------- board generation ----------
+   1. Fill the grid densely with winding paths.
+   2. Pick which end of each path is the head. `open` (0..1) is the chance an arrow
+      gets the end with the clearer exit, so a lower value means fewer free arrows.
+   3. Repair: remove free arrows greedily (removing never blocks anything, so greedy
+      is exact). When stuck, flip an arrow whose other end can exit, or drop one.
+      Every board this returns can be fully cleared. */
+const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
+function generate(cfg){
+  const W = cfg.cols, H = cfg.rows, rnd = mulberry32(cfg.seed);
+  const inb = (x,y) => x>=0 && y>=0 && x<W && y<H;
+  const shuffle = a => { for (let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a; };
+  const open = cfg.open ?? .55;
+  let occ = new Int16Array(W*H).fill(-1);
+  let paths = [];
+  // 1. dense fill
+  const cellsList = shuffle([...Array(W*H).keys()]);
+  for (const i of cellsList){
+    if (occ[i] >= 0) continue;
+    const sx = i % W, sy = (i / W) | 0, id = paths.length;
+    const path = [[sx,sy]]; occ[i] = id;
+    const target = cfg.minLen + Math.floor(rnd() * (cfg.maxLen - cfg.minLen + 1));
+    let cur = Math.floor(rnd()*4);
+    while (path.length < target){
+      const [cx,cy] = path[path.length-1];
+      const ok = d => { const nx = cx+DIRS[d][0], ny = cy+DIRS[d][1]; return inb(nx,ny) && occ[ny*W+nx] < 0; };
+      const turns = [(cur+1)%4, (cur+3)%4].filter(ok);
+      let nd = -1;
+      if (ok(cur) && (rnd() > cfg.turn || !turns.length)) nd = cur;
+      else if (turns.length) nd = turns[Math.floor(rnd()*turns.length)];
+      if (nd < 0) break;
+      const nx = cx+DIRS[nd][0], ny = cy+DIRS[nd][1];
+      path.push([nx,ny]); occ[ny*W+nx] = id; cur = nd;
+    }
+    paths.push(path);
+  }
+  // merge single cells into a neighbouring path end, or join two singles
+  for (let pass = 0; pass < 3; pass++){
+    for (let id = 0; id < paths.length; id++){
+      const p = paths[id]; if (p.length !== 1) continue;
+      const [x,y] = p[0];
+      for (const [dx,dy] of shuffle(DIRS.slice())){
+        const nx = x+dx, ny = y+dy; if (!inb(nx,ny)) continue;
+        const o = occ[ny*W+nx]; if (o < 0 || o === id) continue;
+        const q = paths[o]; if (q.length > cfg.maxLen + 1) continue;
+        const end = q[q.length-1], st = q[0];
+        if (end[0] === nx && end[1] === ny){ q.push([x,y]); }
+        else if (st[0] === nx && st[1] === ny){ q.unshift([x,y]); }
+        else continue;
+        occ[y*W+x] = o; paths[id] = []; break;
+      }
+    }
+  }
+  paths = paths.filter(p => p.length >= 2);
+  occ.fill(-1); paths.forEach((p, id) => p.forEach(([x,y]) => occ[y*W+x] = id));
+  const dirOf = p => { const a = p[p.length-2], b = p[p.length-1]; return DIRS.findIndex(([dx,dy]) => dx === b[0]-a[0] && dy === b[1]-a[1]); };
+  // cells in front of the head: {self: hits own body, block: other-arrow cells}
+  const scan = (p, id) => {
+    const [dx,dy] = DIRS[dirOf(p)]; let [x,y] = p[p.length-1]; let block = 0, self = false;
+    for (;;){ x += dx; y += dy; if (!inb(x,y)) break; const o = occ[y*W+x]; if (o === id) self = true; else if (o >= 0) block++; }
+    return {self, block};
+  };
+  // 2. choose heads
+  paths.forEach((p, id) => {
+    const a = scan(p, id), r = p.slice().reverse(), b = scan(r, id);
+    const score = s => s.self ? 1e9 : s.block;
+    let useRev;
+    if (a.self !== b.self) useRev = a.self;
+    else if (rnd() < open) useRev = score(b) < score(a);
+    else useRev = rnd() < .5;
+    if (useRev) paths[id] = r;
+  });
+  // 3. repair until solvable
+  const removed = new Set(), live = new Set(paths.map((_, i) => i));
+  const isFree = id => { const s = scan(paths[id], id); return !s.self && s.block === 0; };
+  let guard = 0;
+  while (live.size && guard++ < 5000){
+    let progressed = false;
+    for (const id of [...live]) if (isFree(id)){ live.delete(id); removed.add(id); paths[id].forEach(([x,y]) => occ[y*W+x] = -1); progressed = true; }
+    if (progressed) continue;
+    const ids = shuffle([...live]);
+    const flip = ids.find(id => { const r = paths[id].slice().reverse(); const s = scan(r, id); return !s.self && s.block === 0; });
+    if (flip !== undefined){ paths[flip] = paths[flip].slice().reverse(); continue; }
+    const drop = ids[0]; live.delete(drop); paths[drop].forEach(([x,y]) => occ[y*W+x] = -1); paths[drop] = null;
+  }
+  const arrows = paths.filter(Boolean).map((cells, id) => ({id, cells, dir:dirOf(cells), color:Math.floor(rnd()*97)}));
+  occ = new Int16Array(W*H).fill(-1);
+  arrows.forEach(a => a.cells.forEach(([x,y]) => occ[y*W+x] = a.id));
+  // 4. fill leftover gaps: a new arrow whose exit is clear over everything already
+  //    placed can always be cleared first, so the board stays solvable.
+  const build = (hx, hy, d) => {
+    const [dx,dy] = DIRS[d], ray = new Set();
+    for (let x=hx+dx, y=hy+dy; inb(x,y); x+=dx, y+=dy){ if (occ[y*W+x] >= 0) return false; ray.add(y*W+x); }
+    const bx = hx-dx, by = hy-dy;
+    if (!inb(bx,by) || occ[by*W+bx] >= 0) return false;
+    const path = [[hx,hy],[bx,by]], used = new Set([hy*W+hx, by*W+bx]);
+    const target = cfg.minLen + Math.floor(rnd() * (cfg.maxLen - cfg.minLen + 1));
+    let cur = d;
+    const ok = (x,y) => inb(x,y) && occ[y*W+x] < 0 && !used.has(y*W+x) && !ray.has(y*W+x);
+    while (path.length < target){
+      const [cx,cy] = path[path.length-1];
+      const opts = [cur, (cur+1)%4, (cur+3)%4].filter(nd => ok(cx-DIRS[nd][0], cy-DIRS[nd][1]));
+      if (!opts.length) break;
+      let nd = opts[0] === cur && (rnd() > cfg.turn || opts.length === 1) ? cur : (opts.filter(o => o !== cur)[0] ?? cur);
+      if (nd !== cur){ const t = opts.filter(o => o !== cur); nd = t[Math.floor(rnd()*t.length)]; }
+      const nx = cx-DIRS[nd][0], ny = cy-DIRS[nd][1];
+      path.push([nx,ny]); used.add(ny*W+nx); cur = nd;
+    }
+    const id = arrows.length, cells = path.reverse();
+    cells.forEach(([x,y]) => occ[y*W+x] = id);
+    arrows.push({id, cells, dir:d, color:Math.floor(rnd()*97)});
+    return true;
+  };
+  for (const i of shuffle([...Array(W*H).keys()])){
+    if (occ[i] >= 0) continue;
+    for (const d of shuffle([0,1,2,3])) if (build(i % W, (i / W) | 0, d)) break;
+  }
+  return {arrows, occ};
+}
+
+function presetCfg(key, p){
+  const c = PRESETS[key];
+  const maxLen = Math.round(lerp(c.len[0] + 1, c.len[1], p));
+  return {cols:Math.round(lerp(c.cols[0], c.cols[1], p)), rows:Math.round(lerp(c.rows[0], c.rows[1], p)), minLen:c.len[0], maxLen, turn:c.turn*(.75+.5*p), open:lerp(c.open[0], c.open[1], p), lives:c.lives, hints:c.hints};
+}
+function customCfg(extra = 0){
+  const c = S.custom;
+  return {cols:clamp(c.cols + Math.floor(extra/4), 4, 16), rows:clamp(c.rows + Math.floor(extra/3), 4, 22), minLen:2, maxLen:clamp(c.len + Math.floor(extra/5), 2, 18), turn:c.turn/100, open:clamp(1 - c.tangle/100 - extra*.01, 0, 1), lives:c.lives, hints:c.hints};
+}
+function levelCfg(diff, level){
+  const cfg = diff === 'custom' ? customCfg(S.ramp ? level-1 : 0) : presetCfg(diff, S.ramp ? Math.min(1, (level-1)/24) : .5);
+  cfg.seed = hashStr(diff + ':' + level + ':' + (diff === 'custom' ? JSON.stringify(S.custom) : ''));
+  return cfg;
+}
+function matchCfg(diff){
+  const cfg = diff === 'custom' ? customCfg(0) : presetCfg(diff, .6);
+  cfg.seed = (Math.random() * 2**31) | 0;
+  return cfg;
+}
+
+/* ---------- game ---------- */
+const HEART = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.5 1.1 5.2 3 1.7-1.9 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>';
+const BULB = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>';
+const games = new Set();
+
+function makePanel(name, {rotated=false, showName=true, hint=true} = {}){
+  const el = h('div', {class:'panel' + (rotated ? ' rot' : '')});
+  el.innerHTML = `<div class="pstat">${showName ? `<span class="pname">${esc(name)}</span>` : ''}<span class="hearts"></span><span class="ptime">0:00.0</span><span class="pleft"></span>${hint ? `<button class="phint" aria-label="Hint">${BULB}<b>0</b></button>` : ''}</div><div class="pbar"><i></i></div><div class="bwrap"><canvas></canvas><div class="ptag"><span></span></div></div>`;
+  return {el, rotated, canvas:el.querySelector('canvas'), wrap:el.querySelector('.bwrap'), hearts:el.querySelector('.hearts'), time:el.querySelector('.ptime'), left:el.querySelector('.pleft'), hint:el.querySelector('.phint'), bar:el.querySelector('.pbar i'), tag:el.querySelector('.ptag span')};
+}
+
+class Game {
+  constructor(panel, cfg, opts = {}){
+    this.p = panel; this.cfg = cfg; this.opts = opts;
+    this.W = cfg.cols; this.H = cfg.rows;
+    const g = generate(cfg);
+    this.arrows = g.arrows; this.occ = g.occ;
+    this.total = this.arrows.length; this.left = this.total;
+    this.lives = cfg.lives; this.maxLives = cfg.lives; this.mistakes = 0; this.hints = cfg.hints;
+    this.anims = []; this.state = 'ready'; this.t0 = 0; this.elapsed = 0; this.hintId = -1; this.flash = new Map();
+    this.ctx = panel.canvas.getContext('2d');
+    this.dirty = true;
+    if (opts.interactive){
+      panel.canvas.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        const r = panel.canvas.getBoundingClientRect();
+        let x = e.clientX - r.left, y = e.clientY - r.top;
+        if (panel.rotated){ x = r.width - x; y = r.height - y; }
+        this.tap(x, y);
+      });
+      if (panel.hint) panel.hint.addEventListener('click', () => this.useHint());
+    } else if (panel.hint) panel.hint.style.display = 'none';
+    this.layout(); this.ui();
+    games.add(this);
+  }
+  destroy(){ games.delete(this); }
+  start(){ this.state = 'play'; this.t0 = performance.now(); }
+  pause(){ if (this.state === 'play'){ this.state = 'paused'; this.pausedAt = performance.now(); } }
+  resume(){ if (this.state === 'paused'){ this.t0 += performance.now() - this.pausedAt; this.state = 'play'; } }
+  stop(){ if (this.state === 'play' || this.state === 'paused'){ this.elapsed = this.time(); this.state = 'stopped'; } }
+  time(){ return this.state === 'play' ? performance.now() - this.t0 : this.state === 'paused' ? this.pausedAt - this.t0 : this.elapsed; }
+  layout(){
+    const w = this.p.wrap.clientWidth, hh = this.p.wrap.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.cw = w; this.ch = hh; this.dpr = dpr;
+    this.p.canvas.width = Math.max(1, Math.round(w*dpr)); this.p.canvas.height = Math.max(1, Math.round(hh*dpr));
+    const pad = 12;
+    this.cs = Math.max(4, Math.min((w - pad*2) / this.W, (hh - pad*2) / this.H));
+    this.ox = (w - this.cs*this.W) / 2; this.oy = (hh - this.cs*this.H) / 2;
+    this.dirty = true;
+  }
+  ray(a){
+    const [dx,dy] = DIRS[a.dir]; let [x,y] = a.cells[a.cells.length-1]; let d = 0;
+    for (;;){ x += dx; y += dy; d++;
+      if (x<0||y<0||x>=this.W||y>=this.H) return {free:true, dist:d};
+      const o = this.occ[y*this.W+x];
+      if (o >= 0 && o !== a.id) return {free:false, dist:d, by:o};
+    }
+  }
+  freeArrows(){ return this.arrows.filter(a => !a.removed && !a.busy && this.ray(a).free); }
+  pick(px, py){
+    const gx = (px - this.ox) / this.cs, gy = (py - this.oy) / this.cs;
+    const cx = Math.floor(gx), cy = Math.floor(gy);
+    if (cx>=0 && cy>=0 && cx<this.W && cy<this.H && this.occ[cy*this.W+cx] >= 0) return this.occ[cy*this.W+cx];
+    let best = -1, bd = .8;
+    for (let y=cy-1;y<=cy+1;y++) for (let x=cx-1;x<=cx+1;x++){
+      if (x<0||y<0||x>=this.W||y>=this.H) continue;
+      const o = this.occ[y*this.W+x]; if (o < 0) continue;
+      const d = Math.hypot(gx-(x+.5), gy-(y+.5));
+      if (d < bd){ bd = d; best = o; }
+    }
+    return best;
+  }
+  tap(px, py){ if (this.state !== 'play') return; const id = this.pick(px, py); if (id >= 0) this.tryRemove(id); }
+  trajectory(a, extra){
+    const pts = a.cells.map(([x,y]) => [x,y]);
+    const [dx,dy] = DIRS[a.dir]; let [x,y] = a.cells[a.cells.length-1];
+    for (let i=0;i<extra;i++){ x += dx; y += dy; pts.push([x,y]); }
+    return pts;
+  }
+  tryRemove(id){
+    const a = this.arrows[id];
+    if (!a || a.removed || a.busy || this.state !== 'play') return false;
+    const r = this.ray(a);
+    if (r.free){
+      a.removed = true;
+      for (const [x,y] of a.cells) this.occ[y*this.W+x] = -1;
+      this.left--;
+      const extra = a.cells.length + Math.max(this.W, this.H) + 4;
+      this.anims.push({a, type:'out', s:0, traj:this.trajectory(a, extra), speed: 16 + a.cells.length*1.2});
+      if (this.hintId === id) this.hintId = -1;
+      if (!this.opts.silent) sfx.clear();
+      S.stats.arrows++;
+      this.emit('clear');
+      if (this.left === 0){ this.elapsed = this.time(); this.state = 'won'; this.emit('win'); }
+    } else {
+      a.busy = true;
+      this.mistakes++; this.lives--;
+      this.anims.push({a, type:'bump', t:0, dmax: r.dist - 1 + .3, traj:this.trajectory(a, r.dist)});
+      this.flash.set(r.by, performance.now() + 450);
+      if (!this.opts.silent){ sfx.bump(); buzz([30,40,30]); }
+      this.emit('mistake');
+      if (this.lives <= 0){ this.elapsed = this.time(); this.state = 'lost'; this.emit('lose'); }
+    }
+    this.dirty = true; this.ui();
+    return r.free;
+  }
+  useHint(){
+    if (this.state !== 'play' || this.hints <= 0) return;
+    if (this.hintId >= 0 && !this.arrows[this.hintId].removed) return;
+    const free = this.freeArrows(); if (!free.length) return;
+    this.hintId = free[Math.floor(Math.random()*free.length)].id;
+    this.hints--; this.ui(); this.dirty = true;
+  }
+  emit(ev){ this.opts.on && this.opts.on(ev, this); }
+  ui(){
+    const p = this.p;
+    if (p.hearts){
+      const n = this.maxLives;
+      p.hearts.innerHTML = n > 6 ? `${HEART}<b style="color:var(--ink);font-size:14px;margin-left:3px">${Math.max(0,this.lives)}</b>` : Array.from({length:n}, (_,i) => `<span class="${i < this.lives ? '' : 'gone'}">${HEART}</span>`).join('');
+    }
+    if (p.left) p.left.textContent = `${this.total - this.left}/${this.total}`;
+    if (p.bar) p.bar.style.width = ((this.total - this.left) / this.total * 100) + '%';
+    if (p.hint){ p.hint.querySelector('b').textContent = this.hints; p.hint.disabled = this.hints <= 0; }
+  }
+  tick(now, dt){
+    if (this.opts.showTime !== false) this.p.time.textContent = fmt(this.time());
+    if (this.anims.length){
+      for (const an of this.anims){
+        if (an.type === 'out'){ an.s += dt * an.speed; an.speed += dt*24; if (an.s >= an.traj.length - 1) an.done = true; }
+        else { an.t += dt / .36; if (an.t >= 1){ an.done = true; an.a.busy = false; } }
+      }
+      this.anims = this.anims.filter(a => !a.done);
+      this.dirty = true;
+    }
+    if (this.hintId >= 0 || this.flash.size) this.dirty = true;
+    if (this.dirty){ this.draw(now); this.dirty = false; }
+  }
+  color(a){ const t = T(); return S.colorful ? t.colors[a.color % t.colors.length] : t.line; }
+  path(pts, dir, color, width, alpha = 1){
+    const c = this.ctx, cs = this.cs, ox = this.ox, oy = this.oy;
+    const X = p => ox + (p[0]+.5)*cs, Y = p => oy + (p[1]+.5)*cs;
+    c.globalAlpha = alpha; c.strokeStyle = color; c.fillStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(X(pts[0]), Y(pts[0]));
+    for (let i=1;i<pts.length;i++) c.lineTo(X(pts[i]), Y(pts[i]));
+    c.stroke();
+    const hp = pts[pts.length-1], [dx,dy] = DIRS[dir], hx = X(hp), hy = Y(hp);
+    const L = cs*.36, Wd = cs*.27;
+    c.beginPath();
+    c.moveTo(hx + dx*L*.75, hy + dy*L*.75);
+    c.lineTo(hx - dx*L*.35 - dy*Wd, hy - dy*L*.35 + dx*Wd);
+    c.lineTo(hx - dx*L*.35 + dy*Wd, hy - dy*L*.35 - dx*Wd);
+    c.closePath(); c.fill();
+    c.globalAlpha = 1;
+  }
+  slice(traj, s, len){
+    const at = t => { const i = Math.min(traj.length-2, Math.floor(t)), f = t - i; return [lerp(traj[i][0], traj[i+1][0], f), lerp(traj[i][1], traj[i+1][1], f)]; };
+    const pts = [at(s)];
+    for (let k = Math.floor(s) + 1; k < s + len - 1e-6; k++) pts.push(traj[k]);
+    pts.push(at(s + len - 1));
+    return pts;
+  }
+  draw(now){
+    const c = this.ctx, t = T(), cs = this.cs;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.clearRect(0, 0, this.cw, this.ch);
+    c.fillStyle = t.board;
+    const r = Math.min(18, cs*.6);
+    c.beginPath(); c.roundRect ? c.roundRect(this.ox - 6, this.oy - 6, cs*this.W + 12, cs*this.H + 12, r) : c.rect(this.ox-6, this.oy-6, cs*this.W+12, cs*this.H+12); c.fill();
+    if (S.dots){
+      c.fillStyle = t.dot;
+      for (let y=0;y<this.H;y++) for (let x=0;x<this.W;x++) if (this.occ[y*this.W+x] < 0){ c.beginPath(); c.arc(this.ox+(x+.5)*cs, this.oy+(y+.5)*cs, Math.max(1, cs*.05), 0, Math.PI*2); c.fill(); }
+    }
+    const lw = Math.max(1.5, cs*.15);
+    const busy = new Set(this.anims.map(a => a.a.id));
+    for (const [id, until] of this.flash) if (now > until) this.flash.delete(id);
+    for (const a of this.arrows){
+      if (a.removed || busy.has(a.id)) continue;
+      let col = this.color(a), w = lw;
+      if (this.flash.has(a.id)) col = BAD;
+      if (a.id === this.hintId){ const k = .5 + .5*Math.sin(now/140); col = t.accent; w = lw*(1.25 + .35*k); }
+      this.path(a.cells, a.dir, col, w);
+    }
+    for (const an of this.anims){
+      const L = an.a.cells.length;
+      if (an.type === 'out'){
+        const s = Math.min(an.s, an.traj.length - L);
+        const alpha = clamp(1 - (an.s - (an.traj.length - L - Math.max(this.W,this.H)))/ (Math.max(this.W,this.H)+2), 0, 1);
+        this.path(this.slice(an.traj, s, L), an.a.dir, this.color(an.a), lw, alpha);
+      } else {
+        const s = Math.sin(Math.PI * Math.min(1, an.t)) * an.dmax;
+        this.path(this.slice(an.traj, s, L), an.a.dir, BAD, lw);
+      }
+    }
+  }
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  for (const g of games) g.tick(now, dt);
+  if (bot) bot.tick(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.addEventListener('resize', () => { for (const g of games) g.layout(); });
+
+/* ---------- bot ---------- */
+let bot = null;
+function makeBot(game, level){
+  const L = BOTS[level], rnd = Math.random;
+  let next = 0;
+  return {
+    game,
+    tick(now){
+      const g = this.game;
+      if (g.state !== 'play') { next = 0; return; }
+      if (!next){ next = now + L.base * (.8 + rnd()*.6); return; }
+      if (now < next) return;
+      const live = g.arrows.filter(a => !a.removed && !a.busy);
+      const free = live.filter(a => g.ray(a).free);
+      const blocked = live.filter(a => !g.ray(a).free);
+      // the bot slows down when only a few arrows are free, like a person searching
+      const scarcity = free.length ? clamp(3 / free.length, .7, 1.8) : 1;
+      if (blocked.length && rnd() < L.err && g.lives > 1) g.tryRemove(blocked[Math.floor(rnd()*blocked.length)].id);
+      else if (free.length) g.tryRemove(free[Math.floor(rnd()*free.length)].id);
+      next = now + L.base * scarcity * (.55 + rnd()*.9);
+    }
+  };
+}
+
+/* ---------- screens & navigation ---------- */
+let screen = 'home', session = null, leaving = false;
+function showScreen(name){
+  $$('.screen').forEach(s => s.classList.toggle('active', s.id === name));
+  screen = name;
+  document.querySelector('meta[name=theme-color]').content = T().bg;
+}
+function enterPlay(){ if (screen !== 'play'){ history.pushState({s:'play'}, ''); } showScreen('play'); }
+function clearBoards(){ for (const g of [...games]) g.destroy(); bot = null; $('#boards').innerHTML = ''; }
+function goHome(){
+  closeSheet(); clearBoards(); session = null;
+  showScreen('home'); renderHome();
+  if (history.state && history.state.s === 'play'){ leaving = true; history.back(); }
+}
+window.addEventListener('popstate', () => {
+  if (leaving){ leaving = false; return; }
+  if (screen === 'play'){
+    history.pushState({s:'play'}, '');
+    if ($('#overlay').classList.contains('show') && sheetDismissable) { closeSheet(); resumeAll(); }
+    else askQuit();
+  } else if ($('#overlay').classList.contains('show')) closeSheet();
+});
+const pauseAll = () => { for (const g of games) g.pause(); if (session) session.paused = true; };
+const resumeAll = () => { for (const g of games) g.resume(); if (session) session.paused = false; };
+
+/* ---------- sheet (modal) ---------- */
+let sheetDismissable = false;
+function openSheet(html, {dismiss=false, onClose} = {}){
+  $('#sheet').innerHTML = html; $('#overlay').classList.add('show'); sheetDismissable = dismiss;
+  $('#overlay').onclick = e => { if (e.target.id === 'overlay' && sheetDismissable){ closeSheet(); onClose && onClose(); } };
+}
+function closeSheet(){ $('#overlay').classList.remove('show'); }
+function askQuit(){
+  if (!session || $('#overlay').classList.contains('show')) return;
+  pauseAll();
+  openSheet(`<h2>Paused</h2><p class="sub">${session.kind === 'single' ? 'Your progress on this board will be lost.' : 'Leave this match?'}</p>
+    <div class="btns"><button class="btn primary" id="qResume">Keep playing</button><button class="btn" id="qQuit">Quit</button></div>`, {dismiss:true, onClose:resumeAll});
+  $('#qResume').onclick = () => { closeSheet(); resumeAll(); };
+  $('#qQuit').onclick = goHome;
+}
+$('#backBtn').onclick = askQuit;
+$('#restartBtn').onclick = () => { if (session && session.kind === 'single') startLevel(session.diff, session.level); };
+
+/* ---------- countdown ---------- */
+function countdown(dual, done){
+  const el = $('#count');
+  el.className = 'count show';
+  const dualRot = dual === 'rot';
+  el.style.gridTemplateRows = dual ? '1fr 1fr' : '1fr';
+  el.style.gridTemplateColumns = '';
+  if (dual && innerWidth > innerHeight){ el.style.gridTemplateRows = '1fr'; el.style.gridTemplateColumns = '1fr 1fr'; }
+  const seq = ['3','2','1','Go!'];
+  let i = 0;
+  const step = () => {
+    if (i >= seq.length){ el.className = 'count'; el.innerHTML = ''; done(); return; }
+    const n = seq[i];
+    el.innerHTML = dual ? `<div class="half ${dualRot ? 'rot' : ''}"><span>${n}</span></div><div class="half"><span>${n}</span></div>` : `<div class="half"><span>${n}</span></div>`;
+    i < 3 ? sfx.tick() : sfx.go();
+    i++; setTimeout(step, i === seq.length ? 450 : 700);
+  };
+  step();
+}
+
+/* ---------- single player ---------- */
+function startLevel(diff, level){
+  closeSheet(); clearBoards();
+  const cfg = levelCfg(diff, level);
+  session = {kind:'single', diff, level};
+  $('#playBar').style.display = '';
+  $('#restartBtn').style.display = '';
+  $('#playTitle').textContent = `Level ${level} · ${PRESETS[diff].label}`;
+  const boards = $('#boards'); boards.className = 'boards';
+  const panel = makePanel('', {showName:false});
+  boards.appendChild(panel.el);
+  enterPlay();
+  fitCfg(cfg, panel.wrap, 22);
+  if (!S.timer) panel.time.style.visibility = 'hidden';
+  const g = new Game(panel, cfg, {interactive:true, on:(ev, game) => {
+    if (ev === 'win') setTimeout(() => levelWon(game), 650);
+    if (ev === 'lose') setTimeout(() => levelLost(game), 650);
+  }});
+  g.start();
+}
+function fitCfg(cfg, wrap, minCell){
+  const w = wrap.clientWidth - 24, hh = wrap.clientHeight - 24;
+  if (w > hh && cfg.rows > cfg.cols){ const t = cfg.cols; cfg.cols = cfg.rows; cfg.rows = t; }
+  cfg.cols = clamp(cfg.cols, 3, Math.max(3, Math.floor(w / minCell)));
+  cfg.rows = clamp(cfg.rows, 3, Math.max(3, Math.floor(hh / minCell)));
+}
+const STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>';
+function levelWon(g){
+  const {diff, level} = session;
+  const t = g.elapsed, stars = g.mistakes === 0 ? 3 : g.mistakes === 1 ? 2 : 1;
+  const P = prog(diff);
+  const prevBest = P.best[level];
+  P.stars[level] = Math.max(P.stars[level] || 0, stars);
+  P.best[level] = Math.min(prevBest || Infinity, t);
+  if (level >= P.unlocked) P.unlocked = level + 1;
+  S.stats.cleared++; if (g.mistakes === 0) S.stats.perfect++; S.stats.mistakes += g.mistakes;
+  save(); sfx.win(); buzz([20,60,20,60,60]);
+  openSheet(`<div class="stars">${[1,2,3].map(i => `<span class="${i <= stars ? '' : 'off'}">${STAR}</span>`).join('')}</div>
+    <h2>Board cleared!</h2><p class="sub">Level ${level} · ${PRESETS[diff].label}${prevBest && t < prevBest ? ' · New best!' : ''}</p>
+    <div class="kv"><div><b>${fmt(t)}</b><span>TIME</span></div><div><b>${g.total}</b><span>ARROWS</span></div><div><b>${g.mistakes}</b><span>MISTAKES</span></div></div>
+    <div class="btns"><button class="btn primary" id="wNext">Next level</button><div class="row"><button class="btn" id="wReplay">Replay</button><button class="btn" id="wHome">Home</button></div></div>`);
+  $('#wNext').onclick = () => startLevel(diff, level + 1);
+  $('#wReplay').onclick = () => startLevel(diff, level);
+  $('#wHome').onclick = goHome;
+}
+function levelLost(g){
+  S.stats.mistakes += g.mistakes; save(); sfx.lose(); buzz(200);
+  const {diff, level} = session;
+  openSheet(`<h2>Out of hearts</h2><p class="sub">You cleared ${g.total - g.left} of ${g.total} arrows.</p>
+    <div class="btns"><button class="btn primary" id="lRetry">Try again</button><button class="btn" id="lHome">Home</button></div>`);
+  $('#lRetry').onclick = () => startLevel(diff, level);
+  $('#lHome').onclick = goHome;
+}
+
+/* ---------- versus: face-off & bot ---------- */
+function startRace(kind){
+  closeSheet(); clearBoards();
+  const diff = S.vdiff, cfg = matchCfg(diff);
+  const portrait = innerHeight >= innerWidth;
+  const names = kind === 'duo' ? S.duoNames.map((n,i) => n.trim() || `Player ${i+1}`) : [`Bot · ${BOTS[S.bot].label}`, 'You'];
+  const rotTop = kind === 'duo' && S.face && portrait;
+  session = {kind, diff, names, winner:-1, over:false};
+  $('#playBar').style.display = 'none';
+  const boards = $('#boards'); boards.className = 'boards split';
+  const panels = names.map((n, i) => makePanel(n, {rotated: i === 0 && rotTop, hint: true}));
+  panels.forEach(p => boards.appendChild(p.el));
+  const fab = h('button', {class:'quitfab', 'aria-label':'Pause'}, '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>');
+  fab.onclick = askQuit; boards.appendChild(fab);
+  enterPlay();
+  fitCfg(cfg, panels[0].wrap, 20);
+  const gs = panels.map((p, i) => new Game(p, cfg, {
+    interactive: !(kind === 'bot' && i === 0), silent: kind === 'bot' && i === 0,
+    on: (ev, g) => raceEvent(ev, i, gs),
+  }));
+  session.games = gs;
+  if (kind === 'bot') bot = makeBot(gs[0], S.bot);
+  countdown(rotTop ? 'rot' : true, () => { if (session && session.games === gs) gs.forEach(g => g.start()); });
+}
+function raceEvent(ev, i, gs){
+  if (session.over) return;
+  if (ev === 'win'){ finishRace(gs, i); }
+  else if (ev === 'lose'){
+    gs[i].p.el.classList.add('lost'); gs[i].p.tag.textContent = 'Out!';
+    const alive = gs.map((g, k) => k).filter(k => gs[k].state === 'play');
+    if (alive.length === 1) finishRace(gs, alive[0], true);
+    else if (!alive.length) finishRace(gs, -1);
+  }
+}
+function finishRace(gs, w, byKo = false){
+  session.over = true; session.winner = w;
+  gs.forEach(g => g.stop());
+  gs.forEach((g, k) => { if (k === w){ g.p.el.classList.add('won'); g.p.tag.textContent = byKo ? 'Wins!' : 'Winner!'; } else if (!g.p.el.classList.contains('lost')){ g.p.el.classList.add('lost'); g.p.tag.textContent = w < 0 ? 'Draw' : 'Too slow'; } });
+  S.stats.matches++;
+  if (session.kind === 'bot'){ if (w === 1) S.stats.botWins++; else S.stats.botLosses++; }
+  else S.stats.duo++;
+  save();
+  (session.kind === 'bot' ? (w === 1 ? sfx.win : sfx.lose) : sfx.win)();
+  buzz([40,60,80]);
+  const names = session.names;
+  const rows = gs.map((g, k) => ({name:names[k], t:g.elapsed, done:g.left === 0, k, cleared:g.total - g.left, total:g.total, m:g.mistakes}))
+    .sort((a, b) => (a.k === w ? -1 : b.k === w ? 1 : b.cleared - a.cleared || a.m - b.m));
+  setTimeout(() => showResults(w < 0 ? 'Draw!' : (session.kind === 'bot' ? (w === 1 ? 'You win!' : 'The bot wins') : `${esc(names[w])} wins!`),
+    byKo ? 'The other player ran out of hearts.' : (w < 0 ? 'Everyone ran out of hearts.' : 'First to clear the board.'), rows, () => startRace(session.kind)), 1300);
+}
+
+/* ---------- pass & play ---------- */
+function startPass(){
+  const names = S.passNames.map((n,i) => n.trim() || `Player ${i+1}`);
+  if (names.length < 2){ toast('Add at least 2 players'); return; }
+  closeSheet(); clearBoards();
+  const cfg = matchCfg(S.vdiff);
+  session = {kind:'pass', diff:S.vdiff, names, cfg, turn:0, results:[]};
+  $('#playBar').style.display = '';
+  $('#restartBtn').style.display = 'none';
+  enterPlay();
+  passHandoff();
+}
+function passHandoff(){
+  clearBoards();
+  const s = session, name = s.names[s.turn];
+  $('#playTitle').textContent = `Turn ${s.turn + 1} of ${s.names.length}`;
+  const prev = s.results.length ? `<div class="rank" style="margin-top:6px">${s.results.map(r => `<div class="rr"><span class="nm">${esc(r.name)}</span><span class="tm">${r.done ? fmt(r.t) : 'Out'}</span></div>`).join('')}</div>` : '';
+  openSheet(`<h2>Pass to ${esc(name)}</h2><p class="sub">Same board for everyone. Clear it as fast as you can.</p>${prev}
+    <div class="btns"><button class="btn primary" id="pGo">I'm ${esc(name)}, start</button></div>`);
+  $('#pGo').onclick = () => { closeSheet(); passPlay(); };
+}
+function passPlay(){
+  const s = session;
+  const boards = $('#boards'); boards.className = 'boards';
+  const panel = makePanel(s.names[s.turn]);
+  boards.appendChild(panel.el);
+  const cfg = Object.assign({}, s.cfg);
+  if (!s.fitted){ fitCfg(cfg, panel.wrap, 22); s.cfg = cfg; s.fitted = true; }
+  const g = new Game(panel, s.cfg, {interactive:true, on:(ev, game) => {
+    if (ev !== 'win' && ev !== 'lose') return;
+    if (ev === 'win'){ sfx.win(); panel.el.classList.add('won'); panel.tag.textContent = fmt(game.elapsed); }
+    else { sfx.lose(); panel.el.classList.add('lost'); panel.tag.textContent = 'Out!'; }
+    s.results.push({name:s.names[s.turn], t:game.elapsed, done:ev === 'win', cleared:game.total - game.left, total:game.total, m:game.mistakes});
+    setTimeout(() => {
+      if (session !== s) return;
+      s.turn++;
+      if (s.turn < s.names.length) passHandoff();
+      else {
+        S.stats.matches++; S.stats.pass++; save();
+        const rows = [...s.results].sort((a, b) => (b.done - a.done) || (a.done ? a.t - b.t : b.cleared - a.cleared) || a.m - b.m);
+        const w = rows[0];
+        showResults(w.done ? `${esc(w.name)} wins!` : 'Nobody finished', w.done ? `Fastest clear in ${fmt(w.t)}.` : 'Ranked by arrows cleared.', rows, startPass);
+      }
+    }, 1100);
+  }});
+  countdown(false, () => { if (session === s) g.start(); });
+}
+
+function showResults(title, sub, rows, again){
+  openSheet(`<h2>${title}</h2><p class="sub">${sub}</p>
+    <div class="rank">${rows.map((r, i) => `<div class="rr ${i === 0 && (r.done || rows.length) ? 'first' : ''}"><span class="pos">${i+1}</span><span class="nm">${esc(r.name)}<div class="ms">${r.cleared}/${r.total} arrows · ${r.m} mistake${r.m === 1 ? '' : 's'}</div></span><span class="tm">${r.done ? fmt(r.t) : (r.cleared === r.total ? fmt(r.t) : 'DNF')}</span></div>`).join('')}</div>
+    <div class="btns"><button class="btn primary" id="rAgain">Rematch</button><button class="btn" id="rHome">Home</button></div>`);
+  $('#rAgain').onclick = again;
+  $('#rHome').onclick = goHome;
+}
+
+/* ---------- home rendering ---------- */
+function applyTheme(){
+  const t = T(), r = document.documentElement.style;
+  r.setProperty('--bg', t.bg); r.setProperty('--surface', t.surface); r.setProperty('--surface2', t.surface2); r.setProperty('--ink', t.ink);
+  r.setProperty('--muted', t.muted); r.setProperty('--accent', t.accent); r.setProperty('--accent-ink', t.accentInk);
+  r.setProperty('--line', S.theme === 'paper' ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.08)');
+  document.querySelector('meta[name=theme-color]').content = t.bg;
+  for (const g of games) g.dirty = true;
+  drawHero();
+}
+function chipsHTML(sel){ return DIFF_KEYS.map(k => `<button class="chip ${k === sel ? 'on' : ''}" data-d="${k}"><span class="dot" style="background:${PRESETS[k].color}"></span>${PRESETS[k].label}</button>`).join(''); }
+function renderHome(){
+  // play tab
+  const d = S.diff, P = prog(d);
+  $('#heroDiff').textContent = PRESETS[d].label;
+  $('#heroLevel').textContent = `Level ${P.unlocked}`;
+  const cfg = levelCfg(d, P.unlocked);
+  $('#heroSub').textContent = `${cfg.cols}×${cfg.rows} board · ${cfg.lives} heart${cfg.lives === 1 ? '' : 's'} · ${cfg.hints} hint${cfg.hints === 1 ? '' : 's'}`;
+  $('#diffChips').innerHTML = chipsHTML(d);
+  $('#rampTog').classList.toggle('on', S.ramp);
+  renderCustom();
+  const maxShow = Math.max(24, P.unlocked + 11);
+  $('#levelGrid').innerHTML = Array.from({length:maxShow}, (_, i) => {
+    const n = i + 1, st = P.stars[n] || 0, lock = n > P.unlocked;
+    return `<button class="lv ${lock ? 'lock' : ''} ${n === P.unlocked ? 'cur' : ''}" data-l="${n}" ${lock ? 'disabled' : ''}>${n}<span class="st">${lock ? '' : '★'.repeat(st) + '<span style="opacity:.25">' + '★'.repeat(3 - st) + '</span>'}</span></button>`;
+  }).join('');
+  // versus tab
+  $('#vDiffChips').innerHTML = chipsHTML(S.vdiff);
+  $('#botChips').innerHTML = Object.entries(BOTS).map(([k, b]) => `<button class="chip ${k === S.bot ? 'on' : ''}" data-b="${k}">${b.label}</button>`).join('');
+  $('#duoNames').innerHTML = S.duoNames.map((n, i) => `<div class="nr"><input data-duo="${i}" value="${esc(n)}" maxlength="16" placeholder="Player ${i+1}"></div>`).join('');
+  $('#passNames').innerHTML = S.passNames.map((n, i) => `<div class="nr"><input data-pass="${i}" value="${esc(n)}" maxlength="16" placeholder="Player ${i+1}">${S.passNames.length > 2 ? `<button class="icon-btn" data-rm="${i}" aria-label="Remove"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}</div>`).join('');
+  $('#addPlayer').style.display = S.passNames.length >= 6 ? 'none' : '';
+  // stats
+  const st = S.stats;
+  const totalStars = DIFF_KEYS.reduce((s, k) => s + Object.values(prog(k).stars).reduce((a, b) => a + b, 0), 0);
+  $('#statGrid').innerHTML = [[st.cleared, 'Levels cleared'], [st.arrows, 'Arrows cleared'], [totalStars, 'Stars earned'], [st.perfect, 'Perfect clears']].map(([v, l]) => `<div class="stat"><b>${v.toLocaleString()}</b><span>${l}</span></div>`).join('');
+  $('#diffTable').innerHTML = `<tr><th>Mode</th><th>Level</th><th>Stars</th><th>Best</th></tr>` + DIFF_KEYS.map(k => {
+    const p = prog(k), bests = Object.values(p.best);
+    return `<tr><td><span class="chip" style="min-height:0;padding:0;background:none"><span class="dot" style="background:${PRESETS[k].color}"></span>${PRESETS[k].label}</span></td><td>${p.unlocked}</td><td>${Object.values(p.stars).reduce((a, b) => a + b, 0)}</td><td>${bests.length ? fmt(Math.min(...bests)) : '—'}</td></tr>`;
+  }).join('');
+  const bt = st.botWins + st.botLosses;
+  $('#vsTable').innerHTML = `<tr><td>Matches played</td><td>${st.matches}</td></tr><tr><td>Face-off matches</td><td>${st.duo}</td></tr><tr><td>Pass &amp; play matches</td><td>${st.pass}</td></tr><tr><td>Wins vs bot</td><td>${st.botWins} / ${bt}${bt ? ` (${Math.round(st.botWins / bt * 100)}%)` : ''}</td></tr>`;
+  // settings
+  $('#themeSw').innerHTML = Object.entries(THEMES).map(([k, t]) => `<button class="sw ${k === S.theme ? 'on' : ''}" data-t="${k}" style="background:${t.board}" aria-label="${t.name}"><i style="background:${t.line}"></i></button>`).join('');
+  $$('.tog[data-key]').forEach(b => b.classList.toggle('on', !!S[b.dataset.key]));
+  $('#soundBtn').innerHTML = S.sound
+    ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>'
+    : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 5M22 9l-5 5"/></svg>';
+}
+function renderCustom(){
+  const card = $('#customCard');
+  if (S.diff !== 'custom'){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  const c = S.custom;
+  const sl = (k, label, min, max, unit = '') => `<div class="slider"><div class="sl"><span>${label}</span><b id="cv-${k}">${c[k]}${unit}</b></div><input type="range" min="${min}" max="${max}" value="${c[k]}" data-c="${k}" data-u="${unit}"></div>`;
+  card.innerHTML = `<h2>Your difficulty</h2><p>Set it up the way you like. Ramp-up grows it further each level.</p>`
+    + sl('cols', 'Columns', 4, 16) + sl('rows', 'Rows', 4, 22) + sl('len', 'Longest arrow', 2, 16) + sl('turn', 'Twistiness', 0, 90, '%') + sl('tangle', 'Tangle (fewer free arrows)', 0, 100, '%') + sl('lives', 'Hearts', 1, 9) + sl('hints', 'Hints', 0, 9);
+}
+
+/* hero art: a tiny live board */
+function drawHero(){
+  const cv = $('#heroArt'), c = cv.getContext('2d'), t = T();
+  const cfg = {cols:6, rows:6, minLen:2, maxLen:5, turn:.4, seed:7};
+  const {arrows} = generate(cfg);
+  c.clearRect(0, 0, 300, 300);
+  const cs = 46, o = 12;
+  arrows.forEach(a => {
+    c.strokeStyle = c.fillStyle = S.colorful ? t.colors[a.color % t.colors.length] : t.line;
+    c.globalAlpha = .55; c.lineWidth = 7; c.lineCap = c.lineJoin = 'round';
+    c.beginPath(); a.cells.forEach(([x, y], i) => { const X = o + (x+.5)*cs, Y = o + (y+.5)*cs; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke();
+    const [hx, hy] = a.cells[a.cells.length-1], [dx, dy] = DIRS[a.dir], X = o + (hx+.5)*cs, Y = o + (hy+.5)*cs;
+    c.beginPath(); c.moveTo(X + dx*13, Y + dy*13); c.lineTo(X - dx*6 - dy*12, Y - dy*6 + dx*12); c.lineTo(X - dx*6 + dy*12, Y - dy*6 - dx*12); c.fill();
+  });
+  c.globalAlpha = 1;
+  $('#logoMark').innerHTML = `<svg width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="${t.accent}"/><path d="M9 23V12h9v7h-4" fill="none" stroke="${t.accentInk}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 9l4 3-4 3" fill="${t.accentInk}"/></svg>`;
+}
+
+/* ---------- home events ---------- */
+$('#tabbar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#tabbar button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  $('#tabBody').scrollTop = 0;
+});
+$('#playBtn').onclick = () => startLevel(S.diff, prog(S.diff).unlocked);
+$('#diffChips').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.diff = b.dataset.d; save(); renderHome(); });
+$('#vDiffChips').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.vdiff = b.dataset.d; save(); renderHome(); if (b.dataset.d === 'custom') toast('Custom uses your sliders from the Play tab'); });
+$('#botChips').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; S.bot = b.dataset.b; save(); renderHome(); });
+$('#levelGrid').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b || b.disabled) return; startLevel(S.diff, +b.dataset.l); });
+$('#rampTog').onclick = () => { S.ramp = !S.ramp; save(); renderHome(); };
+$('#customCard').addEventListener('input', e => {
+  const k = e.target.dataset.c; if (!k) return;
+  S.custom[k] = +e.target.value; $('#cv-' + k).textContent = e.target.value + (e.target.dataset.u || ''); save();
+  const P = prog('custom'), cfg = levelCfg('custom', P.unlocked);
+  $('#heroSub').textContent = `${cfg.cols}×${cfg.rows} board · ${cfg.lives} heart${cfg.lives === 1 ? '' : 's'} · ${cfg.hints} hint${cfg.hints === 1 ? '' : 's'}`;
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset.duo !== undefined){ S.duoNames[+e.target.dataset.duo] = e.target.value; save(); }
+  if (e.target.dataset.pass !== undefined){ S.passNames[+e.target.dataset.pass] = e.target.value; save(); }
+});
+$('#passNames').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; S.passNames.splice(+b.dataset.rm, 1); save(); renderHome(); });
+$('#addPlayer').onclick = () => { if (S.passNames.length < 6){ S.passNames.push(`Player ${S.passNames.length + 1}`); save(); renderHome(); } };
+$('#startDuo').onclick = () => startRace('duo');
+$('#startBot').onclick = () => startRace('bot');
+$('#startPass').onclick = startPass;
+$('#themeSw').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; S.theme = b.dataset.t; save(); applyTheme(); renderHome(); });
+$$('.tog[data-key]').forEach(b => b.onclick = () => { const k = b.dataset.key; S[k] = !S[k]; save(); if (k === 'colorful') drawHero(); renderHome(); });
+$('#soundBtn').onclick = () => { S.sound = !S.sound; save(); renderHome(); if (S.sound) sfx.clear(); };
+$('#resetBtn').onclick = () => {
+  openSheet(`<h2>Reset progress?</h2><p class="sub">This clears your levels, stars and stats on this device. It can't be undone.</p>
+    <div class="btns"><button class="btn primary" id="rsYes" style="background:var(--bad);color:#fff">Reset everything</button><button class="btn" id="rsNo">Cancel</button></div>`, {dismiss:true});
+  $('#rsYes').onclick = () => { S.progress = {}; S.stats = structuredClone(DEFAULT.stats); save(); closeSheet(); renderHome(); toast('Progress reset'); };
+  $('#rsNo').onclick = closeSheet;
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play' && session && !session.over && !$('#overlay').classList.contains('show') && [...games].some(g => g.state === 'play')) askQuit(); });
+
+applyTheme(); renderHome();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__unknot = {generate, Game, games, S};
+})();
+</script>
+</body>
+</html>
