@@ -48,7 +48,7 @@ svg{display:block}
 .tabbar .ti{width:48px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .2s}
 
 /* cards */
-.card{background:var(--surface);border-radius:var(--r);padding:16px;margin:12px 0}
+.card{background:var(--surface);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 10px 28px -18px rgba(0,0,0,.6)}
 .card h2{margin:0 0 4px;font-size:17px;font-weight:800}
 .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
 .sec-title{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 4px 8px}
@@ -57,19 +57,24 @@ svg{display:block}
 .hero .big{font-size:40px;font-weight:900;letter-spacing:-.03em;line-height:1.05;margin:4px 0 2px}
 .hero canvas{position:absolute;right:-10px;top:-10px;width:150px;height:150px;opacity:.9;pointer-events:none}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:16px;padding:0 20px;font-weight:800;font-size:16px;background:var(--surface2);width:100%}
-.btn.primary{background:var(--accent);color:var(--accent-ink)}
-.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 88%,#fff),var(--accent));color:var(--accent-ink);box-shadow:0 8px 20px -8px color-mix(in srgb,var(--accent) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn{transition:transform .12s ease,filter .12s}
+.btn:active{transform:scale(.97);filter:brightness(.95)}
 .btn.sm{min-height:44px;font-size:14px;width:auto;padding:0 16px}
 .row{display:flex;gap:10px;align-items:center}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{min-height:40px;padding:0 14px;border-radius:20px;background:var(--surface2);font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
-.chip.on{background:var(--accent);color:var(--accent-ink)}
+.chip{transition:background .2s,color .2s,transform .12s}
+.chip:active{transform:scale(.96)}
+.chip.on{background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 16px -8px color-mix(in srgb,var(--accent) 80%,transparent)}
 .chip .dot{width:8px;height:8px;border-radius:50%}
 
 .levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
 .lv{aspect-ratio:1;border-radius:16px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:18px;gap:2px}
 .lv .st{font-size:9px;letter-spacing:1px;color:var(--accent)}
-.lv.cur{outline:2px solid var(--accent)}
+.lv{transition:transform .12s}
+.lv:active{transform:scale(.94)}
+.lv.cur{outline:2px solid var(--accent);box-shadow:0 0 18px -6px var(--accent)}
 .lv.lock{opacity:.35}
 
 .mode{display:flex;gap:14px;align-items:center;text-align:left;width:100%}
@@ -120,7 +125,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .panel.rot{transform:rotate(180deg)}
 .boards.split .panel+.panel{border-top:2px dashed var(--line)}
 @media (min-aspect-ratio: 1/1){.boards.split .panel+.panel{border-top:0;border-left:2px dashed var(--line)}}
-.pstat{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;min-height:52px}
+.pstat{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;min-height:52px;width:100%;max-width:760px;margin:0 auto}
 .pname{font-weight:900;font-size:15px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hearts{display:flex;gap:2px;color:var(--bad)}
 .hearts svg{width:18px;height:18px}
@@ -134,12 +139,13 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .pleft{font-size:13px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
 .phint{min-width:44px;height:40px;border-radius:12px;background:var(--surface);display:flex;align-items:center;gap:4px;padding:0 10px;font-weight:800;font-size:14px;color:var(--accent)}
 .phint[disabled]{opacity:.35}
-.pbar{flex:none;height:4px;margin:0 14px;border-radius:2px;background:var(--surface);overflow:hidden}
-.pbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.pbar{flex:none;height:4px;margin:0 auto;width:calc(100% - 28px);max-width:732px;border-radius:2px;background:var(--surface);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s;border-radius:inherit;box-shadow:0 0 8px color-mix(in srgb,var(--accent) 60%,transparent)}
 .bwrap{flex:1;min-height:0;position:relative}
 .bwrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .ptag{position:absolute;inset:0;display:none;place-items:center;pointer-events:none;z-index:2}
-.ptag span{font-size:34px;font-weight:900;padding:10px 22px;border-radius:18px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.ptag span{font-size:34px;font-weight:900;padding:10px 22px;border-radius:18px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);animation:tagin .45s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes tagin{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .panel.won .ptag,.panel.lost .ptag{display:grid}
 .panel.won .ptag span{color:var(--good)}
 .panel.lost .ptag span{color:var(--bad)}
@@ -155,6 +161,10 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .sheet .sub{color:var(--muted);text-align:center;margin:0 0 18px;font-size:15px}
 .sheet .btns{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 .stars{display:flex;justify-content:center;gap:6px;margin:4px 0 12px;color:var(--accent)}
+.stars span{display:block;animation:starin .5s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 4px 10px color-mix(in srgb,var(--accent) 45%,transparent))}
+.stars span:nth-child(2){animation-delay:.12s}.stars span:nth-child(3){animation-delay:.24s}
+.stars span.off{filter:none}
+@keyframes starin{from{transform:scale(0) rotate(-40deg);opacity:0}to{transform:none;opacity:1}}
 .stars svg{width:44px;height:44px}
 .stars .off{opacity:.18}
 .kv{display:flex;justify-content:space-around;text-align:center;margin:8px 0}
@@ -203,6 +213,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .lb-gbtn{background:#fff;color:#1f1f1f;margin-top:12px}
 .how{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-top:10px;font-size:14px;color:var(--muted)}
 .how .n{width:26px;height:26px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:900;color:var(--ink);font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -398,6 +409,8 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 function hashStr(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 const lerp=(a,b,t)=>a+(b-a)*t;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const RMQ = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const RM = () => !!(RMQ && RMQ.matches);
 const fmt = ms => { if (!isFinite(ms)) return '—'; const t = Math.max(0, ms) / 1000; const m = Math.floor(t / 60); const s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
 let toastT; const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); };
 
@@ -601,6 +614,7 @@ class Game {
     this.total = this.arrows.length; this.left = this.total;
     this.lives = cfg.lives; this.maxLives = cfg.maxLives ?? cfg.lives; this.mistakes = 0; this.hints = cfg.hints;
     this.anims = []; this.state = 'ready'; this.t0 = 0; this.elapsed = 0; this.hintId = -1; this.flash = new Map();
+    this.fx = []; this.shake = 0; this.plate = null;
     this.ctx = panel.canvas.getContext('2d');
     this.dirty = true;
     if (opts.interactive){
@@ -629,7 +643,7 @@ class Game {
     const pad = 12;
     this.cs = Math.max(4, Math.min((w - pad*2) / this.W, (hh - pad*2) / this.H));
     this.ox = (w - this.cs*this.W) / 2; this.oy = (hh - this.cs*this.H) / 2;
-    this.dirty = true;
+    this.plate = null; this.dirty = true;
   }
   ray(a){
     const [dx,dy] = DIRS[a.dir]; let [x,y] = a.cells[a.cells.length-1]; let d = 0;
@@ -670,16 +684,18 @@ class Game {
       this.left--;
       const extra = a.cells.length + Math.max(this.W, this.H) + 4;
       this.anims.push({a, type:'out', s:0, traj:this.trajectory(a, extra), speed: 16 + a.cells.length*1.2});
+      this.sparkle(a);
       if (this.hintId === id) this.hintId = -1;
       if (!this.opts.silent) sfx.clear();
       S.stats.arrows++;
       this.emit('clear');
-      if (this.left === 0){ this.elapsed = this.time(); this.state = 'won'; this.emit('win'); }
+      if (this.left === 0){ this.elapsed = this.time(); this.state = 'won'; this.confetti(); this.emit('win'); }
     } else {
       a.busy = true;
       this.mistakes++; this.lives--;
       this.anims.push({a, type:'bump', t:0, dmax: r.dist - 1 + .3, traj:this.trajectory(a, r.dist)});
       this.flash.set(r.by, performance.now() + 450);
+      this.bumpFx(a, r.dist);
       if (!this.opts.silent){ sfx.bump(); buzz([30,40,30]); }
       this.emit('mistake');
       if (this.lives <= 0){ this.elapsed = this.time(); this.state = 'lost'; this.reason = 'hearts'; this.emit('lose'); }
@@ -695,6 +711,68 @@ class Game {
     this.hints--; this.ui(); this.dirty = true;
   }
   emit(ev){ this.opts.on && this.opts.on(ev, this); }
+  /* ---- visual effects (canvas particles, capped; skipped for reduced motion) ---- */
+  addFx(f){ if (this.fx.length < 160) this.fx.push(f); }
+  sparkle(a){
+    if (RM()) return;
+    const col = this.color(a), [dx,dy] = DIRS[a.dir], cs = this.cs;
+    const step = Math.max(1, Math.ceil(a.cells.length / 8));
+    for (let i = 0; i < a.cells.length; i += step){
+      const [x,y] = a.cells[i];
+      for (let k = 0; k < 2; k++){
+        const ang = Math.random()*Math.PI*2, sp = cs*(.6 + Math.random()*1.4);
+        this.addFx({k:'dot', x:this.ox+(x+.5)*cs, y:this.oy+(y+.5)*cs, vx:Math.cos(ang)*sp + dx*cs*2, vy:Math.sin(ang)*sp + dy*cs*2, r:Math.max(1.2, cs*(.05+Math.random()*.06)), life:1, decay:2.2 + Math.random(), col});
+      }
+    }
+    const [hx,hy] = a.cells[a.cells.length-1];
+    this.addFx({k:'ring', x:this.ox+(hx+.5)*cs, y:this.oy+(hy+.5)*cs, r:cs*.25, grow:cs*3.2, life:1, decay:3, col});
+  }
+  bumpFx(a, dist){
+    const [dx,dy] = DIRS[a.dir], [hx,hy] = a.cells[a.cells.length-1], cs = this.cs;
+    if (!RM()) this.shake = 1;
+    this.addFx({k:'ring', x:this.ox+(hx+dx*dist+.5)*cs, y:this.oy+(hy+dy*dist+.5)*cs, r:cs*.3, grow:cs*2.4, life:1, decay:3.2, col:BAD});
+  }
+  confetti(){
+    if (RM()) return;
+    const cols = T().colors, w = this.cw;
+    for (let i = 0; i < 70; i++) this.addFx({k:'conf', x:w*(.15+Math.random()*.7), y:this.oy + Math.random()*this.cs, vx:(Math.random()-.5)*w*.9, vy:-(220+Math.random()*420), rot:Math.random()*6, vr:(Math.random()-.5)*14, r:4+Math.random()*4, life:1, decay:.55+Math.random()*.3, col:cols[i % cols.length]});
+  }
+  stepFx(dt){
+    for (const f of this.fx){
+      f.life -= dt*f.decay;
+      if (f.k === 'ring') f.r += f.grow*dt;
+      else { f.x += f.vx*dt; f.y += f.vy*dt; if (f.k === 'conf'){ f.vy += 900*dt; f.vx *= .985; f.rot += f.vr*dt; } else { f.vx *= .92; f.vy *= .92; } }
+    }
+    this.fx = this.fx.filter(f => f.life > 0);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt*4.5);
+  }
+  drawFx(){
+    const c = this.ctx;
+    for (const f of this.fx){
+      const a = Math.max(0, Math.min(1, f.life));
+      c.globalAlpha = a; c.fillStyle = c.strokeStyle = f.col;
+      if (f.k === 'ring'){ c.lineWidth = Math.max(1, this.cs*.09*a); c.beginPath(); c.arc(f.x, f.y, f.r, 0, Math.PI*2); c.stroke(); }
+      else if (f.k === 'conf'){ c.save(); c.translate(f.x, f.y); c.rotate(f.rot); c.fillRect(-f.r, -f.r*.45, f.r*2, f.r*.9); c.restore(); }
+      else { c.beginPath(); c.arc(f.x, f.y, f.r*(.6+.4*a), 0, Math.PI*2); c.fill(); }
+    }
+    c.globalAlpha = 1;
+  }
+  /* board plate: gradient, soft shadow and rim, cached until the size or theme changes */
+  makePlate(t){
+    const cv = document.createElement('canvas'), d = this.dpr;
+    cv.width = this.p.canvas.width; cv.height = this.p.canvas.height;
+    const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
+    const cs = this.cs, x = this.ox - 6, y = this.oy - 6, w = cs*this.W + 12, hgt = cs*this.H + 12, r = Math.min(18, cs*.6);
+    const rr = () => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, hgt, r) : c.rect(x, y, w, hgt); };
+    const light = S.theme === 'paper';
+    c.save(); c.shadowColor = light ? 'rgba(60,40,10,.18)' : 'rgba(0,0,0,.45)'; c.shadowBlur = 24; c.shadowOffsetY = 8; c.fillStyle = t.board; rr(); c.fill(); c.restore();
+    const g = c.createLinearGradient(0, y, 0, y + hgt);
+    g.addColorStop(0, light ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.045)'); g.addColorStop(1, light ? 'rgba(0,0,0,.025)' : 'rgba(0,0,0,.12)');
+    c.fillStyle = g; rr(); c.fill();
+    c.lineWidth = 1; c.strokeStyle = light ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.07)';
+    c.beginPath(); c.roundRect ? c.roundRect(x + .5, y + .5, w - 1, hgt - 1, r) : c.rect(x + .5, y + .5, w - 1, hgt - 1); c.stroke();
+    this.plate = {cv, theme:S.theme};
+  }
   ui(){
     const p = this.p;
     if (p.hearts){
@@ -726,24 +804,30 @@ class Game {
       this.anims = this.anims.filter(a => !a.done);
       this.dirty = true;
     }
+    if (this.fx.length || this.shake > 0){ this.stepFx(dt); this.dirty = true; }
     if (this.hintId >= 0 || this.flash.size) this.dirty = true;
     if (this.dirty){ this.draw(now); this.dirty = false; }
   }
   color(a){ const t = T(); return S.colorful ? t.colors[a.color % t.colors.length] : t.line; }
-  path(pts, dir, color, width, alpha = 1){
+  path(pts, dir, color, width, alpha = 1, glow = 0){
     const c = this.ctx, cs = this.cs, ox = this.ox, oy = this.oy;
     const X = p => ox + (p[0]+.5)*cs, Y = p => oy + (p[1]+.5)*cs;
-    c.globalAlpha = alpha; c.strokeStyle = color; c.fillStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(X(pts[0]), Y(pts[0]));
-    for (let i=1;i<pts.length;i++) c.lineTo(X(pts[i]), Y(pts[i]));
-    c.stroke();
     const hp = pts[pts.length-1], [dx,dy] = DIRS[dir], hx = X(hp), hy = Y(hp);
     const L = cs*.36, Wd = cs*.27;
-    c.beginPath();
-    c.moveTo(hx + dx*L*.75, hy + dy*L*.75);
-    c.lineTo(hx - dx*L*.35 - dy*Wd, hy - dy*L*.35 + dx*Wd);
-    c.lineTo(hx - dx*L*.35 + dy*Wd, hy - dy*L*.35 - dx*Wd);
-    c.closePath(); c.fill();
+    const line = (oy) => { c.beginPath(); c.moveTo(X(pts[0]), Y(pts[0]) + oy); for (let i=1;i<pts.length;i++) c.lineTo(X(pts[i]), Y(pts[i]) + oy); };
+    const head = (oy) => { c.beginPath(); c.moveTo(hx + dx*L*.75, hy + dy*L*.75 + oy); c.lineTo(hx - dx*L*.35 - dy*Wd, hy - dy*L*.35 + dx*Wd + oy); c.lineTo(hx - dx*L*.35 + dy*Wd, hy - dy*L*.35 - dx*Wd + oy); c.closePath(); };
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (glow){ c.globalAlpha = alpha*glow; c.strokeStyle = color; c.lineWidth = width*3; line(0); c.stroke(); }
+    // soft contact shadow under the arrow
+    const sh = Math.max(1, width*.32);
+    c.globalAlpha = alpha*(S.theme === 'paper' ? .14 : .38); c.strokeStyle = c.fillStyle = '#000'; c.lineWidth = width;
+    line(sh); c.stroke(); head(sh); c.fill();
+    // body + head (head stroked with a round join so its corners are soft)
+    c.globalAlpha = alpha; c.strokeStyle = color; c.fillStyle = color; c.lineWidth = width;
+    line(0); c.stroke();
+    head(0); c.fill(); c.lineWidth = Math.max(1, width*.35); c.stroke();
+    // glossy highlight along the top of the tube
+    if (width >= 3){ c.globalAlpha = alpha*.32; c.strokeStyle = '#fff'; c.lineWidth = width*.3; line(-width*.18); c.stroke(); }
     c.globalAlpha = 1;
   }
   slice(traj, s, len){
@@ -755,11 +839,12 @@ class Game {
   }
   draw(now){
     const c = this.ctx, t = T(), cs = this.cs;
-    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    c.clearRect(0, 0, this.cw, this.ch);
-    c.fillStyle = t.board;
-    const r = Math.min(18, cs*.6);
-    c.beginPath(); c.roundRect ? c.roundRect(this.ox - 6, this.oy - 6, cs*this.W + 12, cs*this.H + 12, r) : c.rect(this.ox-6, this.oy-6, cs*this.W+12, cs*this.H+12); c.fill();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, this.p.canvas.width, this.p.canvas.height);
+    const k = this.shake*this.shake, sx = k ? Math.sin(now/22)*cs*.12*k : 0, sy = k ? Math.cos(now/29)*cs*.06*k : 0;
+    c.setTransform(this.dpr, 0, 0, this.dpr, sx*this.dpr, sy*this.dpr);
+    if (!this.plate || this.plate.theme !== S.theme) this.makePlate(t);
+    c.drawImage(this.plate.cv, 0, 0, this.cw, this.ch);
     if (S.dots){
       c.fillStyle = t.dot;
       for (let y=0;y<this.H;y++) for (let x=0;x<this.W;x++) if (this.occ[y*this.W+x] < 0){ c.beginPath(); c.arc(this.ox+(x+.5)*cs, this.oy+(y+.5)*cs, Math.max(1, cs*.05), 0, Math.PI*2); c.fill(); }
@@ -769,10 +854,10 @@ class Game {
     for (const [id, until] of this.flash) if (now > until) this.flash.delete(id);
     for (const a of this.arrows){
       if (a.removed || busy.has(a.id)) continue;
-      let col = this.color(a), w = lw;
-      if (this.flash.has(a.id)) col = BAD;
-      if (a.id === this.hintId){ const k = .5 + .5*Math.sin(now/140); col = t.accent; w = lw*(1.25 + .35*k); }
-      this.path(a.cells, a.dir, col, w);
+      let col = this.color(a), w = lw, glow = 0;
+      if (this.flash.has(a.id)){ col = BAD; glow = .16; }
+      if (a.id === this.hintId){ const k = .5 + .5*Math.sin(now/140); col = t.accent; w = lw*(1.25 + .35*k); glow = .12 + .12*k; }
+      this.path(a.cells, a.dir, col, w, 1, glow);
     }
     for (const an of this.anims){
       const L = an.a.cells.length;
@@ -782,9 +867,10 @@ class Game {
         this.path(this.slice(an.traj, s, L), an.a.dir, this.color(an.a), lw, alpha);
       } else {
         const s = Math.sin(Math.PI * Math.min(1, an.t)) * an.dmax;
-        this.path(this.slice(an.traj, s, L), an.a.dir, BAD, lw);
+        this.path(this.slice(an.traj, s, L), an.a.dir, BAD, lw, 1, .14);
       }
     }
+    if (this.fx.length) this.drawFx();
   }
 }
 
