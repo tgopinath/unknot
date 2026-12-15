@@ -356,6 +356,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 <div class="count" id="count"></div>
 <div class="toast" id="toast"></div>
 
+<script async id="btsdk" src="https://games.baniantreee.com/sdk/baniantree.js"></script>
 <script>
 (() => {
 'use strict';
@@ -400,7 +401,7 @@ const DEFAULT = {
 let S;
 try { S = Object.assign(structuredClone(DEFAULT), JSON.parse(localStorage.getItem('unknot.v1') || '{}')); } catch (e) { S = structuredClone(DEFAULT); }
 S.custom = Object.assign({}, DEFAULT.custom, S.custom); S.stats = Object.assign({}, DEFAULT.stats, S.stats);
-const save = () => { try { localStorage.setItem('unknot.v1', JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { localStorage.setItem('unknot.v1', JSON.stringify(S)); } catch (e) {} cloudSave(); };
 const prog = d => (S.progress[d] ||= {unlocked:1, stars:{}, best:{}});
 const T = () => THEMES[S.theme] || THEMES.night;
 
@@ -1018,6 +1019,10 @@ function levelWon(g){
   if (level >= P.unlocked) P.unlocked = level + 1;
   S.stats.cleared++; if (g.mistakes === 0) S.stats.perfect++; S.stats.mistakes += g.mistakes;
   save(); sfx.win(); buzz([20,60,20,60,60]); window.LB?.submit();
+  award('first-clear', 'First untangle', '🪢');
+  if (g.mistakes === 0) award('flawless', 'Flawless clear', '✨');
+  if (diff === 'expert') award('expert', 'Expert untangler', '🧠');
+  if (S.stats.cleared >= 10) award('ten-levels', 'Ten boards cleared', '🔟');
   openSheet(`<div class="stars">${[1,2,3].map(i => `<span class="${i <= stars ? '' : 'off'}">${STAR}</span>`).join('')}</div>
     <h2>Board cleared!</h2><p class="sub">Level ${level} · ${PRESETS[diff].label}${prevBest && t < prevBest ? ' · New best!' : ''}</p>
     <div class="kv"><div><b>${fmt(t)}</b><span>${g.timeLimit ? `OF ${fmt(g.timeLimit).replace(/\.\d$/, '')}` : 'TIME'}</span></div><div><b>${g.total}</b><span>ARROWS</span></div><div><b>${g.mistakes}</b><span>MISTAKES</span></div></div>
@@ -1076,6 +1081,8 @@ function finishRace(gs, w, byKo = false){
   S.stats.matches++;
   if (session.kind === 'bot'){ if (w === 1) S.stats.botWins++; else S.stats.botLosses++; }
   else S.stats.duo++;
+  if (session.kind === 'bot' && w === 1){ award('beat-bot', 'Beat the bot', '🤖'); if (S.bot === 'master') award('beat-master', 'Master beaten', '👑'); }
+  if (session.kind === 'duo' && w >= 0) award('face-off', 'Face-off played', '⚔️');
   save();
   (session.kind === 'bot' ? (w === 1 ? sfx.win : sfx.lose) : sfx.win)();
   buzz([40,60,80]);
@@ -1124,7 +1131,7 @@ function passPlay(){
       s.turn++;
       if (s.turn < s.names.length) passHandoff();
       else {
-        S.stats.matches++; S.stats.pass++; save();
+        S.stats.matches++; S.stats.pass++; save(); award('party', 'Party host', '🎉');
         const rows = [...s.results].sort((a, b) => (b.done - a.done) || (a.done ? a.t - b.t : b.cleared - a.cleared) || a.m - b.m);
         const w = rows[0];
         showResults(w.done ? `${esc(w.name)} wins!` : 'Nobody finished', w.done ? `Fastest clear in ${fmt(w.t)}.` : 'Ranked by arrows cleared.', rows, startPass);
@@ -1181,6 +1188,9 @@ function endlessBoard(){
 function endlessOver(s){
   if (session !== s) return;
   window.LB?.submit();
+  btScore(s.cleared);
+  if (s.cleared >= 5) award('endless-5', 'Marathon', '🏃');
+  if (s.cleared >= 15) award('endless-15', 'Unstoppable', '🔥');
   sfx.lose(); buzz(200);
   const best = S.stats.endlessBest, isBest = s.cleared > 0 && s.cleared === best;
   openSheet(`<h2>${s.reason === 'time' ? "Time's up" : 'Run over'}</h2><p class="sub">You reached board ${s.board}${isBest ? ' · New best!' : ` · Best: ${best}`}</p>
@@ -1316,6 +1326,39 @@ $('#resetBtn').onclick = () => {
   $('#rsNo').onclick = closeSheet;
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play' && session && !session.over && !$('#overlay').classList.contains('show') && [...games].some(g => g.state === 'play')) askQuit(); });
+
+/* ---------- Baniantree account (games.baniantreee.com) ----------
+   When Unknot runs inside the games site, the SDK sends trophies, the best
+   Endless run and a small progress snapshot to the player's account. On its
+   own, the SDK keeps them in this browser. Everything is optional. */
+function btEmbedded(){ return window.Baniantree ? window.Baniantree.ready().then(r => r.embedded) : Promise.resolve(false); }
+function award(id, title, emoji){ try { window.Baniantree?.trophy(id, title, emoji); } catch (e) {} }
+function btScore(n){ try { if (n > 0) window.Baniantree?.score(n); } catch (e) {} }
+var cloudTimer = null, cloudReady = false;
+function cloudSnapshot(){
+  const unlocked = {}; for (const [k, p] of Object.entries(S.progress)) unlocked[k] = p.unlocked;
+  return {v:1, unlocked, stats:S.stats};
+}
+function cloudSave(){
+  if (!cloudReady) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => { try { window.Baniantree.save(cloudSnapshot()); } catch (e) {} }, 1500);
+}
+async function cloudLoad(){
+  try {
+    if (!(await btEmbedded())) return;
+    const d = await window.Baniantree.load();
+    if (d && d.v === 1){
+      for (const [k, u] of Object.entries(d.unlocked || {})) if (PRESETS[k] && Number.isFinite(u)) prog(k).unlocked = Math.max(prog(k).unlocked, u);
+      for (const [k, n] of Object.entries(d.stats || {})) if (k in S.stats && Number.isFinite(n)) S.stats[k] = Math.max(S.stats[k], n);
+    }
+    cloudReady = true;
+    save();
+    if (screen !== 'play') renderHome();
+    if (S.stats.endlessBest > 0) btScore(S.stats.endlessBest);
+  } catch (e) {}
+}
+if (window.Baniantree) cloudLoad(); else document.getElementById('btsdk')?.addEventListener('load', cloudLoad);
 
 applyTheme(); renderHome();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
