@@ -139,6 +139,15 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .pleft{font-size:13px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
 .phint{min-width:44px;height:40px;border-radius:12px;background:var(--surface);display:flex;align-items:center;gap:4px;padding:0 10px;font-weight:800;font-size:14px;color:var(--accent)}
 .phint[disabled]{opacity:.35}
+.phint.on{background:var(--accent);color:var(--accent-ink)}
+.endless.daily .ei{background:#facc15;color:#1a1300}
+.endless.zen .ei{background:#38bdf8;color:#04131d}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}
+.cal .dow{font-size:11px;color:var(--muted);text-align:center;font-weight:700}
+.cal button{aspect-ratio:1;border-radius:10px;background:var(--surface2);color:var(--ink);font-weight:700;font-size:14px;min-height:36px}
+.cal button.done{background:var(--accent);color:var(--accent-ink)}
+.cal button.today{outline:2px solid var(--accent);outline-offset:1px}
+.cal button[disabled]{opacity:.3}
 .pbar{flex:none;height:4px;margin:0 auto;width:calc(100% - 28px);max-width:732px;border-radius:2px;background:var(--surface);overflow:hidden}
 .pbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s;border-radius:inherit;box-shadow:0 0 8px color-mix(in srgb,var(--accent) 60%,transparent)}
 .bwrap{flex:1;min-height:0;position:relative}
@@ -238,6 +247,18 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
         <button class="card endless" id="endlessBtn" style="width:100%;text-align:left">
           <span class="ei"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18.2 8.4a4.8 4.8 0 1 1 0 7.2L12 12l-6.2 3.6a4.8 4.8 0 1 1 0-7.2L12 12z"/></svg></span>
           <span class="et"><b>Endless</b><span id="endlessSub">Board after board with no end. It gets harder every board.</span></span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <div class="card endless daily" style="width:100%;text-align:left">
+          <button id="dailyBtn" style="display:flex;align-items:center;gap:14px;flex:1;text-align:left;color:inherit;background:none">
+            <span class="ei"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+            <span class="et"><b id="dailyTitle">Daily puzzle</b><span id="dailySub">Same board for everyone today.</span></span>
+          </button>
+          <button class="btn" id="calBtn" style="width:auto;min-height:40px;padding:0 14px">Month</button>
+        </div>
+        <button class="card endless zen" id="zenBtn" style="width:100%;text-align:left">
+          <span class="ei"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-4-3-7-6-7-10a7 7 0 0 1 14 0c0 4-3 7-7 10z"/><path d="M12 8v6"/></svg></span>
+          <span class="et"><b>Relaxed</b><span>No clock and no hearts. Untangle at your own pace.</span></span>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
         </button>
         <div class="sec-title">Difficulty</div>
@@ -395,7 +416,7 @@ const BOTS = {
 const DEFAULT = {
   diff:'medium', vdiff:'medium', bot:'pro', ramp:true, theme:'night', colorful:true, dots:true, sound:true, vibe:true, face:true, timer:true, timed:true,
   custom:{cols:9, rows:12, len:6, turn:40, tangle:40, lives:3, hints:3},
-  progress:{}, stats:{arrows:0, cleared:0, perfect:0, mistakes:0, matches:0, botWins:0, botLosses:0, duo:0, pass:0, endlessBest:0, endlessRuns:0, endlessArrows:0},
+  daily:{}, progress:{}, stats:{arrows:0, cleared:0, perfect:0, mistakes:0, matches:0, botWins:0, botLosses:0, duo:0, pass:0, endlessBest:0, endlessRuns:0, endlessArrows:0},
   duoNames:['Player 1','Player 2'], passNames:['Player 1','Player 2','Player 3'],
 };
 let S;
@@ -598,12 +619,13 @@ function matchCfg(diff){
 /* ---------- game ---------- */
 const HEART = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.5 1.1 5.2 3 1.7-1.9 3.1-3 5.2-3 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>';
 const BULB = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>';
+const ERASER = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h10M5.5 14.5l7-7a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12 18H8l-2.5-2.5a1 1 0 0 1 0-1z"/></svg>';
 const games = new Set();
 
-function makePanel(name, {rotated=false, showName=true, hint=true} = {}){
+function makePanel(name, {rotated=false, showName=true, hint=true, eraser=false} = {}){
   const el = h('div', {class:'panel' + (rotated ? ' rot' : '')});
-  el.innerHTML = `<div class="pstat">${showName ? `<span class="pname">${esc(name)}</span>` : ''}<span class="hearts"></span><span class="ptime">0:00.0</span><span class="pleft"></span>${hint ? `<button class="phint" aria-label="Hint">${BULB}<b>0</b></button>` : ''}</div><div class="pbar"><i></i></div><div class="bwrap"><canvas></canvas><div class="ptag"><span></span></div></div>`;
-  return {el, rotated, canvas:el.querySelector('canvas'), wrap:el.querySelector('.bwrap'), hearts:el.querySelector('.hearts'), time:el.querySelector('.ptime'), left:el.querySelector('.pleft'), hint:el.querySelector('.phint'), bar:el.querySelector('.pbar i'), tag:el.querySelector('.ptag span')};
+  el.innerHTML = `<div class="pstat">${showName ? `<span class="pname">${esc(name)}</span>` : ''}<span class="hearts"></span><span class="ptime">0:00.0</span><span class="pleft"></span>${eraser ? `<button class="phint perase" aria-label="Eraser: remove any one arrow">${ERASER}<b>0</b></button>` : ''}${hint ? `<button class="phint" aria-label="Hint">${BULB}<b>0</b></button>` : ''}</div><div class="pbar"><i></i></div><div class="bwrap"><canvas></canvas><div class="ptag"><span></span></div></div>`;
+  return {el, rotated, canvas:el.querySelector('canvas'), wrap:el.querySelector('.bwrap'), hearts:el.querySelector('.hearts'), time:el.querySelector('.ptime'), left:el.querySelector('.pleft'), hint:el.querySelector('.phint:not(.perase)'), eraser:el.querySelector('.perase'), bar:el.querySelector('.pbar i'), tag:el.querySelector('.ptag span')};
 }
 
 class Game {
@@ -613,7 +635,7 @@ class Game {
     const g = generate(cfg);
     this.arrows = g.arrows; this.occ = g.occ;
     this.total = this.arrows.length; this.left = this.total;
-    this.lives = cfg.lives; this.maxLives = cfg.maxLives ?? cfg.lives; this.mistakes = 0; this.hints = cfg.hints;
+    this.lives = cfg.lives; this.maxLives = cfg.maxLives ?? cfg.lives; this.mistakes = 0; this.hints = cfg.hints; this.erasers = cfg.erasers || 0; this.erasing = false;
     this.anims = []; this.state = 'ready'; this.t0 = 0; this.elapsed = 0; this.hintId = -1; this.flash = new Map();
     this.fx = []; this.shake = 0; this.plate = null;
     this.ctx = panel.canvas.getContext('2d');
@@ -627,6 +649,7 @@ class Game {
         this.tap(x, y);
       });
       if (panel.hint) panel.hint.addEventListener('click', () => this.useHint());
+      if (panel.eraser) panel.eraser.addEventListener('click', () => { if (this.state === 'play' && this.erasers > 0){ this.erasing = !this.erasing; this.ui(); if (this.erasing) toast('Tap any arrow to erase it'); } });
     } else if (panel.hint) panel.hint.style.display = 'none';
     this.layout(); this.ui();
     games.add(this);
@@ -668,7 +691,23 @@ class Game {
     }
     return best;
   }
-  tap(px, py){ if (this.state !== 'play') return; const id = this.pick(px, py); if (id >= 0) this.tryRemove(id); }
+  tap(px, py){ if (this.state !== 'play') return; const id = this.pick(px, py); if (id < 0) return; if (this.erasing) this.erase(id); else this.tryRemove(id); }
+  /* Eraser booster: lifts one arrow off the board even if it's blocked. */
+  erase(id){
+    const a = this.arrows[id];
+    if (!a || a.removed || a.busy || this.erasers <= 0) return;
+    this.erasers--; this.erasing = false;
+    a.removed = true;
+    for (const [x,y] of a.cells) this.occ[y*this.W+x] = -1;
+    this.left--;
+    this.anims.push({a, type:'out', s:0, traj:this.trajectory(a, a.cells.length + Math.max(this.W, this.H) + 4), speed: 16 + a.cells.length*1.2});
+    this.sparkle(a);
+    if (this.hintId === id) this.hintId = -1;
+    if (!this.opts.silent) sfx.clear();
+    this.emit('clear');
+    if (this.left === 0){ this.elapsed = this.time(); this.state = 'won'; this.confetti(); this.emit('win'); }
+    this.dirty = true; this.ui();
+  }
   trajectory(a, extra){
     const pts = a.cells.map(([x,y]) => [x,y]);
     const [dx,dy] = DIRS[a.dir]; let [x,y] = a.cells[a.cells.length-1];
@@ -693,7 +732,7 @@ class Game {
       if (this.left === 0){ this.elapsed = this.time(); this.state = 'won'; this.confetti(); this.emit('win'); }
     } else {
       a.busy = true;
-      this.mistakes++; this.lives--;
+      this.mistakes++; if (!this.cfg.zen) this.lives--;
       this.anims.push({a, type:'bump', t:0, dmax: r.dist - 1 + .3, traj:this.trajectory(a, r.dist)});
       this.flash.set(r.by, performance.now() + 450);
       this.bumpFx(a, r.dist);
@@ -778,11 +817,13 @@ class Game {
     const p = this.p;
     if (p.hearts){
       const n = this.maxLives;
-      p.hearts.innerHTML = n > 6 ? `${HEART}<b style="color:var(--ink);font-size:14px;margin-left:3px">${Math.max(0,this.lives)}</b>` : Array.from({length:n}, (_,i) => `<span class="${i < this.lives ? '' : 'gone'}">${HEART}</span>`).join('');
+      if (this.cfg.zen) p.hearts.innerHTML = `${HEART}<b style="color:var(--ink);font-size:14px;margin-left:3px">∞</b>`;
+      else p.hearts.innerHTML = n > 6 ? `${HEART}<b style="color:var(--ink);font-size:14px;margin-left:3px">${Math.max(0,this.lives)}</b>` : Array.from({length:n}, (_,i) => `<span class="${i < this.lives ? '' : 'gone'}">${HEART}</span>`).join('');
     }
     if (p.left) p.left.textContent = `${this.total - this.left}/${this.total}`;
     if (p.bar) p.bar.style.width = ((this.total - this.left) / this.total * 100) + '%';
     if (p.hint){ p.hint.querySelector('b').textContent = this.hints; p.hint.disabled = this.hints <= 0; }
+    if (p.eraser){ p.eraser.querySelector('b').textContent = this.erasers; p.eraser.disabled = this.erasers <= 0; p.eraser.classList.toggle('on', this.erasing); }
   }
   tick(now, dt){
     if (this.timeLimit && this.state === 'play'){
@@ -945,13 +986,13 @@ function closeSheet(){ $('#overlay').classList.remove('show'); }
 function askQuit(){
   if (!session || $('#overlay').classList.contains('show')) return;
   pauseAll();
-  openSheet(`<h2>Paused</h2><p class="sub">${session.kind === 'single' ? 'Your progress on this board will be lost.' : session.kind === 'endless' ? `Quitting ends this run at ${session.cleared} board${session.cleared === 1 ? '' : 's'}.` : 'Leave this match?'}</p>
+  openSheet(`<h2>Paused</h2><p class="sub">${(session.kind === 'single' || session.kind === 'daily') ? 'Your progress on this board will be lost.' : session.kind === 'endless' && session.zen ? 'Leave this relaxed run?' : session.kind === 'endless' ? `Quitting ends this run at ${session.cleared} board${session.cleared === 1 ? '' : 's'}.` : 'Leave this match?'}</p>
     <div class="btns"><button class="btn primary" id="qResume">Keep playing</button><button class="btn" id="qQuit">Quit</button></div>`, {dismiss:true, onClose:resumeAll});
   $('#qResume').onclick = () => { closeSheet(); resumeAll(); };
   $('#qQuit').onclick = goHome;
 }
 $('#backBtn').onclick = askQuit;
-$('#restartBtn').onclick = () => { if (session && session.kind === 'single') startLevel(session.diff, session.level); };
+$('#restartBtn').onclick = () => { if (session && session.kind === 'single') startLevel(session.diff, session.level); else if (session && session.kind === 'daily') startDaily(session.key); };
 
 /* ---------- countdown ---------- */
 function countdown(dual, done){
@@ -982,10 +1023,11 @@ function startLevel(diff, level){
   $('#restartBtn').style.display = '';
   $('#playTitle').textContent = `Level ${level} · ${PRESETS[diff].label}`;
   const boards = $('#boards'); boards.className = 'boards';
-  const panel = makePanel('', {showName:false});
+  const panel = makePanel('', {showName:false, eraser:true});
   boards.appendChild(panel.el);
   enterPlay();
   fitCfg(cfg, panel.wrap, 22);
+  cfg.erasers = 1;
   if (!S.timer) panel.time.style.visibility = 'hidden';
   const g = new Game(panel, cfg, {interactive:true, on:(ev, game) => {
     if (ev === 'win') setTimeout(() => levelWon(game), 650);
@@ -1142,9 +1184,9 @@ function passPlay(){
 }
 
 /* ---------- endless ---------- */
-function startEndless(){
+function startEndless(zen = false){
   closeSheet(); clearBoards();
-  session = {kind:'endless', board:1, cleared:0, lives:5, hints:3, arrows:0, time:0, mistakes:0, seed:(Math.random() * 2**31) | 0};
+  session = {kind:'endless', zen, board:1, cleared:0, lives:5, hints:3, erasers:zen ? 3 : 1, arrows:0, time:0, mistakes:0, seed:(Math.random() * 2**31) | 0};
   S.stats.endlessRuns++; save();
   $('#playBar').style.display = '';
   $('#restartBtn').style.display = 'none';
@@ -1154,22 +1196,23 @@ function startEndless(){
 function endlessBoard(){
   const s = session;
   clearBoards();
-  $('#playTitle').textContent = `Endless · Board ${s.board}`;
+  $('#playTitle').textContent = `${s.zen ? 'Relaxed' : 'Endless'} · Board ${s.board}`;
   const boards = $('#boards'); boards.className = 'boards';
-  const panel = makePanel('', {showName:false});
+  const panel = makePanel('', {showName:false, eraser:true});
   boards.appendChild(panel.el);
   const cfg = endlessCfg(s.board, s.seed);
   fitCfg(cfg, panel.wrap, 22);
-  cfg.lives = s.lives; cfg.maxLives = Math.max(5, s.lives); cfg.hints = s.hints;
+  cfg.lives = s.lives; cfg.maxLives = Math.max(5, s.lives); cfg.hints = s.hints; cfg.erasers = s.erasers; cfg.zen = s.zen;
   const g = new Game(panel, cfg, {interactive:true, on:(ev, game) => {
     if (ev === 'clear') s.arrows++;
     if (ev === 'win'){
       s.cleared++; s.time += game.elapsed; s.mistakes += game.mistakes;
-      s.lives = game.lives; s.hints = game.hints;
+      s.lives = game.lives; s.hints = game.hints; s.erasers = game.erasers;
       const bonus = [];
+      if (s.cleared % 4 === 0 && s.erasers < 5){ s.erasers++; bonus.push('+1 eraser'); }
       if (s.cleared % 5 === 0 && s.lives < 9){ s.lives++; bonus.push('+1 heart'); }
       if (s.cleared % 3 === 0 && s.hints < 9){ s.hints++; bonus.push('+1 hint'); }
-      if (s.cleared > S.stats.endlessBest){ S.stats.endlessBest = s.cleared; }
+      if (!s.zen && s.cleared > S.stats.endlessBest){ S.stats.endlessBest = s.cleared; }
       S.stats.endlessArrows += game.total; save();
       sfx.win(); buzz([20,40,20]);
       panel.el.classList.add('won'); panel.tag.textContent = `Board ${s.board} ✓`;
@@ -1182,11 +1225,12 @@ function endlessBoard(){
     }
   }});
   if (!S.timer) panel.time.style.visibility = 'hidden';
-  armTimer(g, s.board, 'endless');
+  if (!s.zen) armTimer(g, s.board, 'endless');
   g.start();
 }
 function endlessOver(s){
   if (session !== s) return;
+  if (s.zen) return;
   window.LB?.submit();
   btScore(s.cleared);
   if (s.cleared >= 5) award('endless-5', 'Marathon', '🏃');
@@ -1196,7 +1240,7 @@ function endlessOver(s){
   openSheet(`<h2>${s.reason === 'time' ? "Time's up" : 'Run over'}</h2><p class="sub">You reached board ${s.board}${isBest ? ' · New best!' : ` · Best: ${best}`}</p>
     <div class="kv"><div><b>${s.cleared}</b><span>BOARDS</span></div><div><b>${s.arrows}</b><span>ARROWS</span></div><div><b>${fmt(s.time)}</b><span>TIME</span></div></div>
     <div class="btns"><button class="btn primary" id="eAgain">New run</button><button class="btn" id="eHome">Home</button></div>`);
-  $('#eAgain').onclick = startEndless;
+  $('#eAgain').onclick = () => startEndless(false);
   $('#eHome').onclick = goHome;
 }
 
@@ -1206,6 +1250,85 @@ function showResults(title, sub, rows, again){
     <div class="btns"><button class="btn primary" id="rAgain">Rematch</button><button class="btn" id="rHome">Home</button></div>`);
   $('#rAgain').onclick = again;
   $('#rHome').onclick = goHome;
+}
+
+
+/* ---------- daily puzzle and monthly calendar ----------
+   One board per calendar day, the same for everyone (seeded from the date), worked
+   out on the phone so it plays offline. Any day of the current month can be caught up. */
+const DAILY_DIFF = ['expert', 'easy', 'medium', 'medium', 'hard', 'medium', 'hard']; // Sun..Sat
+const pad2 = n => String(n).padStart(2, '0');
+const dayKeyOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const dateOfKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+function dailyCfg(key){
+  const diff = DAILY_DIFF[dateOfKey(key).getDay()];
+  const cfg = presetCfg(diff, .5);
+  cfg.seed = hashStr('daily:' + key);
+  return {cfg, diff};
+}
+function monthDone(y, m){ let n = 0; const days = new Date(y, m + 1, 0).getDate(); for (let d = 1; d <= days; d++) if (S.daily[`${y}-${pad2(m + 1)}-${pad2(d)}`]) n++; return {n, days}; }
+function renderDaily(){
+  const key = dayKeyOf(new Date()), done = S.daily[key], {diff} = dailyCfg(key);
+  const now = new Date(), md = monthDone(now.getFullYear(), now.getMonth());
+  $('#dailyTitle').textContent = done ? 'Daily puzzle ✓' : 'Daily puzzle';
+  $('#dailySub').textContent = `${PRESETS[diff].label} today${done ? ` · solved in ${fmt(done.t)}` : ''} · ${md.n}/${md.days} this month`;
+}
+function startDaily(key){
+  if (typeof key !== 'string') key = dayKeyOf(new Date());
+  closeSheet(); clearBoards();
+  const {cfg, diff} = dailyCfg(key);
+  session = {kind:'daily', key, diff};
+  $('#playBar').style.display = '';
+  $('#restartBtn').style.display = '';
+  const d = dateOfKey(key);
+  $('#playTitle').textContent = `Daily · ${d.getDate()} ${d.toLocaleString('en-GB', {month:'short'})} · ${PRESETS[diff].label}`;
+  const boards = $('#boards'); boards.className = 'boards';
+  const panel = makePanel('', {showName:false, eraser:true});
+  boards.appendChild(panel.el);
+  enterPlay();
+  fitCfg(cfg, panel.wrap, 22);
+  cfg.erasers = 1;
+  if (!S.timer) panel.time.style.visibility = 'hidden';
+  const g = new Game(panel, cfg, {interactive:true, on:(ev, game) => {
+    if (ev === 'win') setTimeout(() => dailyWon(game), 650);
+    if (ev === 'lose') setTimeout(() => dailyLost(game), 650);
+  }});
+  armTimer(g, 5, diff);
+  g.start();
+}
+function dailyWon(g){
+  const {key} = session, prev = S.daily[key];
+  if (!prev || g.elapsed < prev.t) S.daily[key] = {t: Math.round(g.elapsed), m: g.mistakes};
+  S.stats.cleared++; if (g.mistakes === 0) S.stats.perfect++; S.stats.mistakes += g.mistakes;
+  save(); sfx.win(); buzz([20,60,20,60,60]);
+  const d = dateOfKey(key), md = monthDone(d.getFullYear(), d.getMonth());
+  award('daily-first', 'Daily untangler', '📅');
+  if (md.n >= 7) award('daily-7', 'Seven dailies in a month', '🗓️');
+  if (md.n === md.days) award('daily-month-' + key.slice(0, 7), `Every day of ${d.toLocaleString('en-GB', {month:'long', year:'numeric'})}`, '🏆');
+  openSheet(`<h2>Daily solved!</h2><p class="sub">${d.getDate()} ${d.toLocaleString('en-GB', {month:'long'})} · ${md.n} of ${md.days} days this month${prev && g.elapsed < prev.t ? ' · New best!' : ''}</p>
+    <div class="kv"><div><b>${fmt(g.elapsed)}</b><span>TIME</span></div><div><b>${g.total}</b><span>ARROWS</span></div><div><b>${g.mistakes}</b><span>MISTAKES</span></div></div>
+    <div class="btns"><button class="btn primary" id="dCal">See the month</button><button class="btn" id="dHome">Home</button></div>`);
+  $('#dCal').onclick = showCalendar;
+  $('#dHome').onclick = goHome;
+}
+function dailyLost(g){
+  S.stats.mistakes += g.mistakes; save(); sfx.lose(); buzz(200);
+  const {key} = session;
+  openSheet(`<h2>${g.reason === 'time' ? "Time's up" : 'Out of hearts'}</h2><p class="sub">Same board, as many tries as you like.</p>
+    <div class="btns"><button class="btn primary" id="dRetry">Try again</button><button class="btn" id="dHome2">Home</button></div>`);
+  $('#dRetry').onclick = () => startDaily(key);
+  $('#dHome2').onclick = goHome;
+}
+function showCalendar(){
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), today = now.getDate();
+  const first = new Date(y, m, 1).getDay(), md = monthDone(y, m);
+  const cells = ['S','M','T','W','T','F','S'].map(x => `<span class="dow">${x}</span>`).join('') + '<span></span>'.repeat(first)
+    + Array.from({length: md.days}, (_, i) => { const d = i + 1, k = `${y}-${pad2(m + 1)}-${pad2(d)}`;
+      return `<button data-day="${k}" class="${S.daily[k] ? 'done' : ''} ${d === today ? 'today' : ''}" ${d > today ? 'disabled' : ''} aria-label="${d}${S.daily[k] ? ', solved' : ''}">${d}</button>`; }).join('');
+  openSheet(`<h2>${now.toLocaleString('en-GB', {month:'long', year:'numeric'})}</h2><p class="sub">${md.n} of ${md.days} solved. Solve every day of the month for a trophy. Tap a past day to catch up.</p>
+    <div class="cal">${cells}</div><div class="btns"><button class="btn" id="calClose">Close</button></div>`, {dismiss:true});
+  $$('.cal [data-day]').forEach(b => b.onclick = () => startDaily(b.dataset.day));
+  $('#calClose').onclick = closeSheet;
 }
 
 /* ---------- home rendering ---------- */
@@ -1230,6 +1353,7 @@ function renderHome(){
   $('#rampTog').classList.toggle('on', S.ramp);
   $('#endlessSub').textContent = S.stats.endlessBest ? `Best run: ${S.stats.endlessBest} board${S.stats.endlessBest === 1 ? '' : 's'}. It gets harder every board.` : 'Board after board with no end. It gets harder every board.';
   renderCustom();
+  renderDaily();
   const maxShow = Math.max(24, P.unlocked + 11);
   $('#levelGrid').innerHTML = Array.from({length:maxShow}, (_, i) => {
     const n = i + 1, st = P.stars[n] || 0, lock = n > P.unlocked;
@@ -1295,7 +1419,10 @@ $('#tabbar').addEventListener('click', e => {
   if (b.dataset.tab === 'ranks') window.LB?.refresh();
 });
 $('#playBtn').onclick = () => startLevel(S.diff, prog(S.diff).unlocked);
-$('#endlessBtn').onclick = startEndless;
+$('#endlessBtn').onclick = () => startEndless(false);
+$('#zenBtn').onclick = () => startEndless(true);
+$('#dailyBtn').onclick = startDaily;
+$('#calBtn').onclick = showCalendar;
 $('#diffChips').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.diff = b.dataset.d; save(); renderHome(); });
 $('#vDiffChips').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.vdiff = b.dataset.d; save(); renderHome(); if (b.dataset.d === 'custom') toast('Custom uses your sliders from the Play tab'); });
 $('#botChips').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; S.bot = b.dataset.b; save(); renderHome(); });
