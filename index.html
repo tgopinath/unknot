@@ -140,6 +140,13 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .phint{min-width:44px;height:40px;border-radius:12px;background:var(--surface);display:flex;align-items:center;gap:4px;padding:0 10px;font-weight:800;font-size:14px;color:var(--accent)}
 .phint[disabled]{opacity:.35}
 .phint.on{background:var(--accent);color:var(--accent-ink)}
+@media (max-width:420px){.pstat{gap:6px;padding:8px 10px}.phint{min-width:0;padding:0 7px;height:38px;gap:3px}.hearts svg{width:15px;height:15px}}
+@media (max-width:379px){.pleft{display:none}}
+.zoomer{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.zoomer button{width:40px;height:40px;border-radius:12px;background:var(--surface);color:var(--ink);font-size:22px;font-weight:800;line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.zoomer button[disabled]{opacity:.35}
+.pager{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:12px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+.pager .btn{width:auto;min-width:48px}
 .endless.daily .ei{background:#facc15;color:#1a1300}
 .endless.zen .ei{background:#38bdf8;color:#04131d}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}
@@ -261,6 +268,10 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
           <span class="et"><b>Relaxed</b><span>No clock and no hearts. Untangle at your own pace.</span></span>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
         </button>
+        <div class="sec-title">Puzzle packs</div>
+        <p style="color:var(--muted);font-size:13px;margin:0 4px 10px">3,100 boards in six packs. They are generated and curated by code, not drawn by hand: each one passed our quality filters and was proven clearable by a solver. Works offline.</p>
+        <div class="chips" id="packChips"></div>
+        <div class="card" id="packCard"></div>
         <div class="sec-title">Difficulty</div>
         <div class="chips" id="diffChips"></div>
         <div class="card" id="customCard" style="display:none"></div>
@@ -276,6 +287,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
             <span class="n">1</span><span>Tap an arrow. It slides out the way its head points.</span>
             <span class="n">2</span><span>If another arrow is in the way, it bumps back and you lose a heart.</span>
             <span class="n">3</span><span>Clear the board before your hearts run out. Fewer mistakes means more stars.</span>
+            <span class="n">4</span><span>Boosters: the wand plays up to five safe arrows for you, the eraser lifts any one arrow, and you can pinch or use +/− to zoom in on big boards.</span>
           </div>
         </div>
       </div>
@@ -377,6 +389,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 <div class="count" id="count"></div>
 <div class="toast" id="toast"></div>
 
+<script src="core.js"></script>
 <script async id="btsdk" src="https://games.baniantreee.com/sdk/baniantree.js"></script>
 <script>
 (() => {
@@ -414,7 +427,7 @@ const BOTS = {
 
 /* ---------- state ---------- */
 const DEFAULT = {
-  diff:'medium', vdiff:'medium', bot:'pro', ramp:true, theme:'night', colorful:true, dots:true, sound:true, vibe:true, face:true, timer:true, timed:true,
+  diff:'medium', vdiff:'medium', pack:'starter', bot:'pro', ramp:true, theme:'night', colorful:true, dots:true, sound:true, vibe:true, face:true, timer:true, timed:true,
   custom:{cols:9, rows:12, len:6, turn:40, tangle:40, lives:3, hints:3},
   daily:{}, progress:{}, stats:{arrows:0, cleared:0, perfect:0, mistakes:0, matches:0, botWins:0, botLosses:0, duo:0, pass:0, endlessBest:0, endlessRuns:0, endlessArrows:0},
   duoNames:['Player 1','Player 2'], passNames:['Player 1','Player 2','Player 3'],
@@ -458,125 +471,8 @@ const sfx = {
 };
 const buzz = p => { if (S.vibe && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
 
-/* ---------- board generation ----------
-   1. Fill the grid densely with winding paths.
-   2. Pick which end of each path is the head. `open` (0..1) is the chance an arrow
-      gets the end with the clearer exit, so a lower value means fewer free arrows.
-   3. Repair: remove free arrows greedily (removing never blocks anything, so greedy
-      is exact). When stuck, flip an arrow whose other end can exit, or drop one.
-      Every board this returns can be fully cleared. */
-const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
-function generate(cfg){
-  const W = cfg.cols, H = cfg.rows, rnd = mulberry32(cfg.seed);
-  const inb = (x,y) => x>=0 && y>=0 && x<W && y<H;
-  const shuffle = a => { for (let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a; };
-  const open = cfg.open ?? .55;
-  let occ = new Int16Array(W*H).fill(-1);
-  let paths = [];
-  // 1. dense fill
-  const cellsList = shuffle([...Array(W*H).keys()]);
-  for (const i of cellsList){
-    if (occ[i] >= 0) continue;
-    const sx = i % W, sy = (i / W) | 0, id = paths.length;
-    const path = [[sx,sy]]; occ[i] = id;
-    const target = cfg.minLen + Math.floor(rnd() * (cfg.maxLen - cfg.minLen + 1));
-    let cur = Math.floor(rnd()*4);
-    while (path.length < target){
-      const [cx,cy] = path[path.length-1];
-      const ok = d => { const nx = cx+DIRS[d][0], ny = cy+DIRS[d][1]; return inb(nx,ny) && occ[ny*W+nx] < 0; };
-      const turns = [(cur+1)%4, (cur+3)%4].filter(ok);
-      let nd = -1;
-      if (ok(cur) && (rnd() > cfg.turn || !turns.length)) nd = cur;
-      else if (turns.length) nd = turns[Math.floor(rnd()*turns.length)];
-      if (nd < 0) break;
-      const nx = cx+DIRS[nd][0], ny = cy+DIRS[nd][1];
-      path.push([nx,ny]); occ[ny*W+nx] = id; cur = nd;
-    }
-    paths.push(path);
-  }
-  // merge single cells into a neighbouring path end, or join two singles
-  for (let pass = 0; pass < 3; pass++){
-    for (let id = 0; id < paths.length; id++){
-      const p = paths[id]; if (p.length !== 1) continue;
-      const [x,y] = p[0];
-      for (const [dx,dy] of shuffle(DIRS.slice())){
-        const nx = x+dx, ny = y+dy; if (!inb(nx,ny)) continue;
-        const o = occ[ny*W+nx]; if (o < 0 || o === id) continue;
-        const q = paths[o]; if (q.length > cfg.maxLen + 1) continue;
-        const end = q[q.length-1], st = q[0];
-        if (end[0] === nx && end[1] === ny){ q.push([x,y]); }
-        else if (st[0] === nx && st[1] === ny){ q.unshift([x,y]); }
-        else continue;
-        occ[y*W+x] = o; paths[id] = []; break;
-      }
-    }
-  }
-  paths = paths.filter(p => p.length >= 2);
-  occ.fill(-1); paths.forEach((p, id) => p.forEach(([x,y]) => occ[y*W+x] = id));
-  const dirOf = p => { const a = p[p.length-2], b = p[p.length-1]; return DIRS.findIndex(([dx,dy]) => dx === b[0]-a[0] && dy === b[1]-a[1]); };
-  // cells in front of the head: {self: hits own body, block: other-arrow cells}
-  const scan = (p, id) => {
-    const [dx,dy] = DIRS[dirOf(p)]; let [x,y] = p[p.length-1]; let block = 0, self = false;
-    for (;;){ x += dx; y += dy; if (!inb(x,y)) break; const o = occ[y*W+x]; if (o === id) self = true; else if (o >= 0) block++; }
-    return {self, block};
-  };
-  // 2. choose heads
-  paths.forEach((p, id) => {
-    const a = scan(p, id), r = p.slice().reverse(), b = scan(r, id);
-    const score = s => s.self ? 1e9 : s.block;
-    let useRev;
-    if (a.self !== b.self) useRev = a.self;
-    else if (rnd() < open) useRev = score(b) < score(a);
-    else useRev = rnd() < .5;
-    if (useRev) paths[id] = r;
-  });
-  // 3. repair until solvable
-  const removed = new Set(), live = new Set(paths.map((_, i) => i));
-  const isFree = id => { const s = scan(paths[id], id); return !s.self && s.block === 0; };
-  let guard = 0;
-  while (live.size && guard++ < 5000){
-    let progressed = false;
-    for (const id of [...live]) if (isFree(id)){ live.delete(id); removed.add(id); paths[id].forEach(([x,y]) => occ[y*W+x] = -1); progressed = true; }
-    if (progressed) continue;
-    const ids = shuffle([...live]);
-    const flip = ids.find(id => { const r = paths[id].slice().reverse(); const s = scan(r, id); return !s.self && s.block === 0; });
-    if (flip !== undefined){ paths[flip] = paths[flip].slice().reverse(); continue; }
-    const drop = ids[0]; live.delete(drop); paths[drop].forEach(([x,y]) => occ[y*W+x] = -1); paths[drop] = null;
-  }
-  const arrows = paths.filter(Boolean).map((cells, id) => ({id, cells, dir:dirOf(cells), color:Math.floor(rnd()*97)}));
-  occ = new Int16Array(W*H).fill(-1);
-  arrows.forEach(a => a.cells.forEach(([x,y]) => occ[y*W+x] = a.id));
-  // 4. fill leftover gaps: a new arrow whose exit is clear over everything already
-  //    placed can always be cleared first, so the board stays solvable.
-  const build = (hx, hy, d) => {
-    const [dx,dy] = DIRS[d], ray = new Set();
-    for (let x=hx+dx, y=hy+dy; inb(x,y); x+=dx, y+=dy){ if (occ[y*W+x] >= 0) return false; ray.add(y*W+x); }
-    const bx = hx-dx, by = hy-dy;
-    if (!inb(bx,by) || occ[by*W+bx] >= 0) return false;
-    const path = [[hx,hy],[bx,by]], used = new Set([hy*W+hx, by*W+bx]);
-    const target = cfg.minLen + Math.floor(rnd() * (cfg.maxLen - cfg.minLen + 1));
-    let cur = d;
-    const ok = (x,y) => inb(x,y) && occ[y*W+x] < 0 && !used.has(y*W+x) && !ray.has(y*W+x);
-    while (path.length < target){
-      const [cx,cy] = path[path.length-1];
-      const opts = [cur, (cur+1)%4, (cur+3)%4].filter(nd => ok(cx-DIRS[nd][0], cy-DIRS[nd][1]));
-      if (!opts.length) break;
-      let nd = opts[0] === cur && (rnd() > cfg.turn || opts.length === 1) ? cur : (opts.filter(o => o !== cur)[0] ?? cur);
-      if (nd !== cur){ const t = opts.filter(o => o !== cur); nd = t[Math.floor(rnd()*t.length)]; }
-      const nx = cx-DIRS[nd][0], ny = cy-DIRS[nd][1];
-      path.push([nx,ny]); used.add(ny*W+nx); cur = nd;
-    }
-    const id = arrows.length, cells = path.reverse();
-    cells.forEach(([x,y]) => occ[y*W+x] = id);
-    arrows.push({id, cells, dir:d, color:Math.floor(rnd()*97)});
-    return true;
-  };
-  for (const i of shuffle([...Array(W*H).keys()])){
-    if (occ[i] >= 0) continue;
-    for (const d of shuffle([0,1,2,3])) if (build(i % W, (i / W) | 0, d)) break;
-  }
-  return {arrows, occ};
-}
+/* board generation, level decoding and the solver live in core.js (shared with tools/build-levels.mjs) */
+const {DIRS, generate, decodeBoard, solve, tileTarget} = window.UnknotCore;
 
 function presetCfg(key, p){
   const c = PRESETS[key];
@@ -622,25 +518,30 @@ const BULB = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke
 const ERASER = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h10M5.5 14.5l7-7a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12 18H8l-2.5-2.5a1 1 0 0 1 0-1z"/></svg>';
 const games = new Set();
 
-function makePanel(name, {rotated=false, showName=true, hint=true, eraser=false} = {}){
+const WAND = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L15 9"/><path d="M15 4v2M19 7h2M18 4l-1.5 1.5M20 11h-1M12 5h-1"/><path d="M13.5 7.5l3 3"/></svg>';
+function makePanel(name, {rotated=false, showName=true, hint=true, eraser=false, wand=false, zoom=false} = {}){
   const el = h('div', {class:'panel' + (rotated ? ' rot' : '')});
-  el.innerHTML = `<div class="pstat">${showName ? `<span class="pname">${esc(name)}</span>` : ''}<span class="hearts"></span><span class="ptime">0:00.0</span><span class="pleft"></span>${eraser ? `<button class="phint perase" aria-label="Eraser: remove any one arrow">${ERASER}<b>0</b></button>` : ''}${hint ? `<button class="phint" aria-label="Hint">${BULB}<b>0</b></button>` : ''}</div><div class="pbar"><i></i></div><div class="bwrap"><canvas></canvas><div class="ptag"><span></span></div></div>`;
-  return {el, rotated, canvas:el.querySelector('canvas'), wrap:el.querySelector('.bwrap'), hearts:el.querySelector('.hearts'), time:el.querySelector('.ptime'), left:el.querySelector('.pleft'), hint:el.querySelector('.phint:not(.perase)'), eraser:el.querySelector('.perase'), bar:el.querySelector('.pbar i'), tag:el.querySelector('.ptag span')};
+  el.innerHTML = `<div class="pstat">${showName ? `<span class="pname">${esc(name)}</span>` : ''}<span class="hearts"></span><span class="ptime">0:00.0</span><span class="pleft"></span>${wand ? `<button class="phint pwand" aria-label="Magic wand: clears up to five arrows for you">${WAND}<b>0</b></button>` : ''}${eraser ? `<button class="phint perase" aria-label="Eraser: remove any one arrow">${ERASER}<b>0</b></button>` : ''}${hint ? `<button class="phint phelp" aria-label="Hint">${BULB}<b>0</b></button>` : ''}</div><div class="pbar"><i></i></div><div class="bwrap"><canvas></canvas><div class="ptag"><span></span></div>${zoom ? `<div class="zoomer"><button class="zin" aria-label="Zoom in">+</button><button class="zout" aria-label="Zoom out" disabled>−</button></div>` : ''}</div>`;
+  return {el, rotated, canvas:el.querySelector('canvas'), wrap:el.querySelector('.bwrap'), hearts:el.querySelector('.hearts'), time:el.querySelector('.ptime'), left:el.querySelector('.pleft'), hint:el.querySelector('.phelp'), eraser:el.querySelector('.perase'), wand:el.querySelector('.pwand'), zin:el.querySelector('.zin'), zout:el.querySelector('.zout'), bar:el.querySelector('.pbar i'), tag:el.querySelector('.ptag span')};
 }
 
 class Game {
   constructor(panel, cfg, opts = {}){
     this.p = panel; this.cfg = cfg; this.opts = opts;
-    this.W = cfg.cols; this.H = cfg.rows;
-    const g = generate(cfg);
+    // cfg.board: a stored pack level (see core.js); otherwise generate from the seed
+    const g = cfg.board ? decodeBoard(cfg.board, cfg.turn, cfg.seed || 1) : generate(cfg);
+    this.W = cfg.board ? g.W : cfg.cols; this.H = cfg.board ? g.H : cfg.rows;
     this.arrows = g.arrows; this.occ = g.occ;
-    this.total = this.arrows.length; this.left = this.total;
-    this.lives = cfg.lives; this.maxLives = cfg.maxLives ?? cfg.lives; this.mistakes = 0; this.hints = cfg.hints; this.erasers = cfg.erasers || 0; this.erasing = false;
+    this.mech = this.arrows.some(a => a.kind === 'swivel' || a.kind === 'tile');
+    this.total = this.arrows.filter(a => a.kind !== 'tile').length; this.left = this.total;
+    this.lives = cfg.lives; this.maxLives = cfg.maxLives ?? cfg.lives; this.mistakes = 0; this.hints = cfg.hints; this.erasers = cfg.erasers || 0; this.erasing = false; this.wands = cfg.wands || 0;
+    this.zoom = 1; this.panX = 0; this.panY = 0;
     this.anims = []; this.state = 'ready'; this.t0 = 0; this.elapsed = 0; this.hintId = -1; this.flash = new Map();
     this.fx = []; this.shake = 0; this.plate = null;
     this.ctx = panel.canvas.getContext('2d');
     this.dirty = true;
-    if (opts.interactive){
+    if (opts.interactive && opts.zoom) this.bindZoom();
+    else if (opts.interactive){
       panel.canvas.addEventListener('pointerdown', e => {
         e.preventDefault();
         const r = panel.canvas.getBoundingClientRect();
@@ -648,6 +549,9 @@ class Game {
         if (panel.rotated){ x = r.width - x; y = r.height - y; }
         this.tap(x, y);
       });
+    }
+    if (opts.interactive){
+      if (panel.wand) panel.wand.addEventListener('click', () => this.useWand());
       if (panel.hint) panel.hint.addEventListener('click', () => this.useHint());
       if (panel.eraser) panel.eraser.addEventListener('click', () => { if (this.state === 'play' && this.erasers > 0){ this.erasing = !this.erasing; this.ui(); if (this.erasing) toast('Tap any arrow to erase it'); } });
     } else if (panel.hint) panel.hint.style.display = 'none';
@@ -665,9 +569,59 @@ class Game {
     this.cw = w; this.ch = hh; this.dpr = dpr;
     this.p.canvas.width = Math.max(1, Math.round(w*dpr)); this.p.canvas.height = Math.max(1, Math.round(hh*dpr));
     const pad = 12;
-    this.cs = Math.max(4, Math.min((w - pad*2) / this.W, (hh - pad*2) / this.H));
-    this.ox = (w - this.cs*this.W) / 2; this.oy = (hh - this.cs*this.H) / 2;
+    this.baseCs = Math.max(4, Math.min((w - pad*2) / this.W, (hh - pad*2) / this.H));
+    this.view();
+  }
+  /* Zoom booster: pinch, mouse wheel or the +/− buttons (1x to 3x); drag to pan when
+     zoomed. Taps fire on release so a pinch or pan never taps an arrow by mistake. */
+  view(){
+    const w = this.cw, hh = this.ch;
+    this.cs = this.baseCs * this.zoom;
+    const bw = this.cs*this.W, bh = this.cs*this.H;
+    const mx = Math.max(0, (bw - w) / 2 + 16), my = Math.max(0, (bh - hh) / 2 + 16);
+    this.panX = clamp(this.panX, -mx, mx); this.panY = clamp(this.panY, -my, my);
+    this.ox = (w - bw) / 2 + this.panX; this.oy = (hh - bh) / 2 + this.panY;
     this.plate = null; this.dirty = true;
+    if (this.p.zout){ this.p.zout.disabled = this.zoom <= 1.001; this.p.zin.disabled = this.zoom >= 2.999; }
+  }
+  setZoom(z, cx = this.cw / 2, cy = this.ch / 2){
+    z = clamp(z, 1, 3); if (Math.abs(z - this.zoom) < 1e-4) return;
+    // keep the board point under (cx, cy) in place
+    const gx = (cx - this.ox) / this.cs, gy = (cy - this.oy) / this.cs;
+    this.zoom = z; if (z === 1){ this.panX = this.panY = 0; }
+    const cs = this.baseCs * z, bw = cs*this.W, bh = cs*this.H;
+    if (z > 1){ this.panX = cx - gx*cs - (this.cw - bw) / 2; this.panY = cy - gy*cs - (this.ch - bh) / 2; }
+    this.view();
+  }
+  bindZoom(){
+    const cv = this.p.canvas, pts = new Map();
+    let pinch = null, moved = 0, last = null;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      pts.set(e.pointerId, pos(e));
+      if (pts.size === 1){ moved = 0; last = pos(e); pinch = null; }
+      if (pts.size === 2){ const [a, b] = [...pts.values()]; pinch = {d:Math.hypot(a[0]-b[0], a[1]-b[1]) || 1, z:this.zoom}; moved = 99; }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      const p = pos(e); pts.set(e.pointerId, p);
+      if (pinch && pts.size >= 2){
+        const [a, b] = [...pts.values()];
+        this.setZoom(pinch.z * Math.hypot(a[0]-b[0], a[1]-b[1]) / pinch.d, (a[0]+b[0]) / 2, (a[1]+b[1]) / 2);
+      } else if (pts.size === 1 && last){
+        const dx = p[0] - last[0], dy = p[1] - last[1]; moved += Math.abs(dx) + Math.abs(dy); last = p;
+        if (this.zoom > 1 && moved > 10){ this.panX += dx; this.panY += dy; this.view(); }
+      }
+    });
+    const up = e => {
+      if (!pts.has(e.pointerId)) return;
+      const p = pts.get(e.pointerId); pts.delete(e.pointerId);
+      if (!pts.size){ if (e.type === 'pointerup' && moved <= 10 && !pinch) this.tap(p[0], p[1]); pinch = null; }
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = pos(e); this.setZoom(this.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), x, y); }, {passive:false});
+    if (this.p.zin){ this.p.zin.onclick = () => this.setZoom(this.zoom + .5); this.p.zout.onclick = () => this.setZoom(this.zoom - .5); }
   }
   ray(a){
     const [dx,dy] = DIRS[a.dir]; let [x,y] = a.cells[a.cells.length-1]; let d = 0;
@@ -677,7 +631,10 @@ class Game {
       if (o >= 0 && o !== a.id) return {free:false, dist:d, by:o};
     }
   }
-  freeArrows(){ return this.arrows.filter(a => !a.removed && !a.busy && this.ray(a).free); }
+  freeArrows(){ return this.arrows.filter(a => !a.removed && !a.busy && a.kind !== 'tile' && this.ray(a).free); }
+  snapshot(){ return {W:this.W, H:this.H, items:this.arrows.map(a => ({kind:a.kind || 'arrow', cells:a.cells, dir:a.dir, removed:a.removed}))}; }
+  /* the next taps of a full solution from here (null = stuck, undefined = unknown) */
+  plan(){ return solve(this.snapshot(), {maxNodes:this.mech ? 40000 : 1e9}); }
   pick(px, py){
     const gx = (px - this.ox) / this.cs, gy = (py - this.oy) / this.cs;
     const cx = Math.floor(gx), cy = Math.floor(gy);
@@ -691,7 +648,47 @@ class Game {
     }
     return best;
   }
-  tap(px, py){ if (this.state !== 'play') return; const id = this.pick(px, py); if (id < 0) return; if (this.erasing) this.erase(id); else this.tryRemove(id); }
+  tap(px, py){
+    if (this.state !== 'play') return; const id = this.pick(px, py); if (id < 0) return;
+    if (this.arrows[id].kind === 'tile'){ if (this.erasing){ toast('Shift tiles can\'t be erased'); return; } this.shiftTile(id); return; }
+    if (this.erasing) this.erase(id); else this.tryRemove(id);
+  }
+  /* Swivels turn a quarter clockwise every time any arrow leaves the board. */
+  turnSwivels(){ for (const a of this.arrows) if (a.kind === 'swivel' && !a.removed) a.dir = (a.dir + 1) & 3; }
+  /* Shift tile: slides its way until it hits something, then turns around. */
+  shiftTile(id){
+    const a = this.arrows[id];
+    if (a.busy) return;
+    const [x0, y0] = a.cells[0], [x1, y1] = tileTarget(this.W, this.H, Object.assign(new Int16Array(this.occ), {[y0*this.W+x0]:-1}), x0, y0, a.dir);
+    this.occ[y0*this.W+x0] = -1; this.occ[y1*this.W+x1] = id;
+    a.cells = [[x1, y1]]; a.dir ^= 2;
+    if (x0 !== x1 || y0 !== y1){ this.anims.push({a, type:'slide', t:0, from:[x0, y0], to:[x1, y1]}); if (!this.opts.silent){ tone(300, 520, .12, 'triangle', .05); buzz(15); } }
+    else if (!this.opts.silent) tone(240, 200, .08, 'sine', .04);
+    if (this.hintId === id) this.hintId = -1;
+    this.afterMove(); this.dirty = true; this.ui();
+  }
+  /* on twist/shift boards a careless order can leave no way out: say so */
+  afterMove(){
+    if (!this.mech || this.state !== 'play' || !this.opts.interactive) return;
+    if (this.plan() === null && !this.stuckSaid){ this.stuckSaid = true; toast(this.erasers + this.wands > 0 ? 'No way out now. Try the eraser, or restart' : 'No way out now. Restart to try another order'); }
+  }
+  /* Magic wand: plays up to five arrows of a real solution for you. */
+  useWand(){
+    if (this.state !== 'play' || this.wands <= 0 || this.erasing) return;
+    const moves = this.plan();
+    if (!moves){ toast(moves === null ? 'The wand needs a way out. Try the eraser or restart' : 'The wand can\'t see a way yet'); return; }
+    this.wands--; this.hintId = -1;
+    let cleared = 0, i = 0;
+    const step = () => {
+      if (this.state !== 'play' || cleared >= 5 || i >= moves.length){ this.ui(); return; }
+      const a = this.arrows[moves[i++]];
+      if (a.kind === 'tile') this.shiftTile(a.id);
+      else { this.tryRemove(a.id, true); cleared++; }
+      setTimeout(step, 140);
+    };
+    if (!this.opts.silent) tone(700, 1500, .3, 'triangle', .06);
+    step();
+  }
   /* Eraser booster: lifts one arrow off the board even if it's blocked. */
   erase(id){
     const a = this.arrows[id];
@@ -699,13 +696,14 @@ class Game {
     this.erasers--; this.erasing = false;
     a.removed = true;
     for (const [x,y] of a.cells) this.occ[y*this.W+x] = -1;
-    this.left--;
+    this.left--; this.turnSwivels(); this.stuckSaid = false;
     this.anims.push({a, type:'out', s:0, traj:this.trajectory(a, a.cells.length + Math.max(this.W, this.H) + 4), speed: 16 + a.cells.length*1.2});
     this.sparkle(a);
     if (this.hintId === id) this.hintId = -1;
     if (!this.opts.silent) sfx.clear();
     this.emit('clear');
     if (this.left === 0){ this.elapsed = this.time(); this.state = 'won'; this.confetti(); this.emit('win'); }
+    else this.afterMove();
     this.dirty = true; this.ui();
   }
   trajectory(a, extra){
@@ -714,14 +712,14 @@ class Game {
     for (let i=0;i<extra;i++){ x += dx; y += dy; pts.push([x,y]); }
     return pts;
   }
-  tryRemove(id){
+  tryRemove(id, byWand = false){
     const a = this.arrows[id];
-    if (!a || a.removed || a.busy || this.state !== 'play') return false;
+    if (!a || a.removed || a.busy || a.kind === 'tile' || this.state !== 'play') return false;
     const r = this.ray(a);
     if (r.free){
       a.removed = true;
       for (const [x,y] of a.cells) this.occ[y*this.W+x] = -1;
-      this.left--;
+      this.left--; this.turnSwivels();
       const extra = a.cells.length + Math.max(this.W, this.H) + 4;
       this.anims.push({a, type:'out', s:0, traj:this.trajectory(a, extra), speed: 16 + a.cells.length*1.2});
       this.sparkle(a);
@@ -730,6 +728,7 @@ class Game {
       S.stats.arrows++;
       this.emit('clear');
       if (this.left === 0){ this.elapsed = this.time(); this.state = 'won'; this.confetti(); this.emit('win'); }
+      else if (!byWand) this.afterMove();
     } else {
       a.busy = true;
       this.mistakes++; if (!this.cfg.zen) this.lives--;
@@ -746,8 +745,15 @@ class Game {
   useHint(){
     if (this.state !== 'play' || this.hints <= 0) return;
     if (this.hintId >= 0 && !this.arrows[this.hintId].removed) return;
-    const free = this.freeArrows(); if (!free.length) return;
-    this.hintId = free[Math.floor(Math.random()*free.length)].id;
+    if (this.mech){
+      // swivel and shift boards: point at the next tap of a real solution
+      const m = this.plan();
+      if (!m){ toast(m === null ? 'No way out from here. Restart or use the eraser' : 'No hint found'); return; }
+      this.hintId = m[0];
+    } else {
+      const free = this.freeArrows(); if (!free.length) return;
+      this.hintId = free[Math.floor(Math.random()*free.length)].id;
+    }
     this.hints--; this.ui(); this.dirty = true;
   }
   emit(ev){ this.opts.on && this.opts.on(ev, this); }
@@ -823,6 +829,7 @@ class Game {
     if (p.left) p.left.textContent = `${this.total - this.left}/${this.total}`;
     if (p.bar) p.bar.style.width = ((this.total - this.left) / this.total * 100) + '%';
     if (p.hint){ p.hint.querySelector('b').textContent = this.hints; p.hint.disabled = this.hints <= 0; }
+    if (p.wand){ p.wand.querySelector('b').textContent = this.wands; p.wand.disabled = this.wands <= 0; }
     if (p.eraser){ p.eraser.querySelector('b').textContent = this.erasers; p.eraser.disabled = this.erasers <= 0; p.eraser.classList.toggle('on', this.erasing); }
   }
   tick(now, dt){
@@ -841,6 +848,7 @@ class Game {
     if (this.anims.length){
       for (const an of this.anims){
         if (an.type === 'out'){ an.s += dt * an.speed; an.speed += dt*24; if (an.s >= an.traj.length - 1) an.done = true; }
+        else if (an.type === 'slide'){ an.t += dt / .16; if (an.t >= 1) an.done = true; }
         else { an.t += dt / .36; if (an.t >= 1){ an.done = true; an.a.busy = false; } }
       }
       this.anims = this.anims.filter(a => !a.done);
@@ -872,6 +880,23 @@ class Game {
     if (width >= 3){ c.globalAlpha = alpha*.32; c.strokeStyle = '#fff'; c.lineWidth = width*.3; line(-width*.18); c.stroke(); }
     c.globalAlpha = 1;
   }
+  /* a swivel wears a dashed ring with a little turn mark */
+  drawSwivelRing([x, y], col){
+    const c = this.ctx, cs = this.cs, X = this.ox + (x+.5)*cs, Y = this.oy + (y+.5)*cs, r = cs*.42;
+    c.save(); c.globalAlpha = .7; c.strokeStyle = col; c.lineWidth = Math.max(1, cs*.06); c.setLineDash([cs*.12, cs*.09]);
+    c.beginPath(); c.arc(X, Y, r, 0, Math.PI*2); c.stroke(); c.restore();
+  }
+  /* a shift tile: a raised square with a chevron showing which way it will slide */
+  drawTile([x, y], dir, hi){
+    const c = this.ctx, cs = this.cs, t = T(), X = this.ox + x*cs + cs*.08, Y = this.oy + y*cs + cs*.08, s = cs*.84;
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.roundRect ? c.roundRect(X, Y + cs*.06, s, s, cs*.18) : c.rect(X, Y + cs*.06, s, s); c.fill();
+    c.fillStyle = hi || t.muted; c.beginPath(); c.roundRect ? c.roundRect(X, Y, s, s, cs*.18) : c.rect(X, Y, s, s); c.fill();
+    const [dx, dy] = DIRS[dir], cx = X + s/2, cy = Y + s/2, L = cs*.2;
+    c.strokeStyle = t.board; c.lineWidth = Math.max(1.5, cs*.1); c.lineCap = c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(cx - dx*L*.4 - dy*L, cy - dy*L*.4 + dx*L); c.lineTo(cx + dx*L*.6, cy + dy*L*.6); c.lineTo(cx - dx*L*.4 + dy*L, cy - dy*L*.4 - dx*L); c.stroke();
+    c.restore();
+  }
   slice(traj, s, len){
     const at = t => { const i = Math.min(traj.length-2, Math.floor(t)), f = t - i; return [lerp(traj[i][0], traj[i+1][0], f), lerp(traj[i][1], traj[i+1][1], f)]; };
     const pts = [at(s)];
@@ -892,16 +917,20 @@ class Game {
       for (let y=0;y<this.H;y++) for (let x=0;x<this.W;x++) if (this.occ[y*this.W+x] < 0){ c.beginPath(); c.arc(this.ox+(x+.5)*cs, this.oy+(y+.5)*cs, Math.max(1, cs*.05), 0, Math.PI*2); c.fill(); }
     }
     const lw = Math.max(1.5, cs*.15);
-    const busy = new Set(this.anims.map(a => a.a.id));
+    const busy = new Set(this.anims.filter(a => a.type !== 'slide').map(a => a.a.id));
+    const sliding = new Map(this.anims.filter(a => a.type === 'slide').map(a => [a.a.id, a]));
     for (const [id, until] of this.flash) if (now > until) this.flash.delete(id);
     for (const a of this.arrows){
       if (a.removed || busy.has(a.id)) continue;
       let col = this.color(a), w = lw, glow = 0;
       if (this.flash.has(a.id)){ col = BAD; glow = .16; }
       if (a.id === this.hintId){ const k = .5 + .5*Math.sin(now/140); col = t.accent; w = lw*(1.25 + .35*k); glow = .12 + .12*k; }
+      if (a.kind === 'tile'){ const sl = sliding.get(a.id), e = sl ? 1 - (1 - Math.min(1, sl.t))**3 : 1; this.drawTile(sl ? [lerp(sl.from[0], sl.to[0], e), lerp(sl.from[1], sl.to[1], e)] : a.cells[0], a.dir, a.id === this.hintId ? t.accent : null); continue; }
+      if (a.kind === 'swivel') this.drawSwivelRing(a.cells[0], col);
       this.path(a.cells, a.dir, col, w, 1, glow);
     }
     for (const an of this.anims){
+      if (an.type === 'slide') continue;
       const L = an.a.cells.length;
       if (an.type === 'out'){
         const s = Math.min(an.s, an.traj.length - L);
@@ -986,13 +1015,13 @@ function closeSheet(){ $('#overlay').classList.remove('show'); }
 function askQuit(){
   if (!session || $('#overlay').classList.contains('show')) return;
   pauseAll();
-  openSheet(`<h2>Paused</h2><p class="sub">${(session.kind === 'single' || session.kind === 'daily') ? 'Your progress on this board will be lost.' : session.kind === 'endless' && session.zen ? 'Leave this relaxed run?' : session.kind === 'endless' ? `Quitting ends this run at ${session.cleared} board${session.cleared === 1 ? '' : 's'}.` : 'Leave this match?'}</p>
+  openSheet(`<h2>Paused</h2><p class="sub">${(session.kind === 'single' || session.kind === 'daily' || session.kind === 'pack') ? 'Your progress on this board will be lost.' : session.kind === 'endless' && session.zen ? 'Leave this relaxed run?' : session.kind === 'endless' ? `Quitting ends this run at ${session.cleared} board${session.cleared === 1 ? '' : 's'}.` : 'Leave this match?'}</p>
     <div class="btns"><button class="btn primary" id="qResume">Keep playing</button><button class="btn" id="qQuit">Quit</button></div>`, {dismiss:true, onClose:resumeAll});
   $('#qResume').onclick = () => { closeSheet(); resumeAll(); };
   $('#qQuit').onclick = goHome;
 }
 $('#backBtn').onclick = askQuit;
-$('#restartBtn').onclick = () => { if (session && session.kind === 'single') startLevel(session.diff, session.level); else if (session && session.kind === 'daily') startDaily(session.key); };
+$('#restartBtn').onclick = () => { if (session && session.kind === 'single') startLevel(session.diff, session.level); else if (session && session.kind === 'daily') startDaily(session.key); else if (session && session.kind === 'pack') startPack(session.pack, session.level); };
 
 /* ---------- countdown ---------- */
 function countdown(dual, done){
@@ -1014,6 +1043,95 @@ function countdown(dual, done){
   step();
 }
 
+/* ---------- puzzle packs ----------
+   3,100 stored levels in levels/*.json, made by tools/build-levels.mjs: generated with
+   the same generator as everything else, kept only if they pass quality filters and the
+   solver proves them clearable, then ordered easiest first. Generated and curated by
+   code, not drawn by hand. */
+const PACKS = {
+  starter:{label:'Starter', color:'#4ade80', count:600, lives:5, hints:5, diff:'easy', note:'Small, friendly boards to warm up.'},
+  classic:{label:'Classic', color:'#facc15', count:700, lives:3, hints:3, diff:'medium', note:'Medium boards with longer, twistier arrows.'},
+  tricky: {label:'Tricky',  color:'#fb923c', count:700, lives:3, hints:2, diff:'hard', note:'Big, tangled boards with few free arrows.'},
+  master: {label:'Master',  color:'#f43f5e', count:500, lives:2, hints:1, diff:'expert', note:'The densest boards. Plan every move.'},
+  twist:  {label:'Twist',   color:'#38bdf8', count:300, lives:3, hints:3, diff:'easy', note:'Swivels (ringed arrows) turn a quarter clockwise every time an arrow leaves. Pick your moment.'},
+  shift:  {label:'Shift',   color:'#a78bfa', count:300, lives:3, hints:3, diff:'easy', note:'Grey shift tiles never leave. Tap one to slide it the way its chevron points; it stops at the first thing it hits and turns around.'},
+};
+const packCache = {};
+function loadPack(id){
+  return packCache[id] ||= fetch(`levels/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => d.levels).catch(e => { delete packCache[id]; throw e; });
+}
+let packPage = null;
+async function startPack(id, n){
+  let L;
+  try { L = await loadPack(id); } catch (e) { toast('Couldn\'t load this pack. Check your connection'); return; }
+  n = clamp(n, 1, L.length);
+  closeSheet(); clearBoards();
+  const P = PACKS[id];
+  session = {kind:'pack', pack:id, level:n};
+  $('#playBar').style.display = '';
+  $('#restartBtn').style.display = '';
+  $('#playTitle').textContent = `${P.label} · Level ${n}`;
+  const boards = $('#boards'); boards.className = 'boards';
+  const panel = makePanel('', {showName:false, eraser:true, wand:true, zoom:true});
+  boards.appendChild(panel.el);
+  enterPlay();
+  const [W, H] = L[n-1].split(':')[0].split('x').map(Number);
+  const cfg = {board:L[n-1], turn:panel.wrap.clientWidth > panel.wrap.clientHeight && H > W, seed:hashStr(id + n), lives:P.lives, hints:P.hints, erasers:1, wands:1};
+  if (!S.timer) panel.time.style.visibility = 'hidden';
+  const g = new Game(panel, cfg, {interactive:true, zoom:true, on:(ev, game) => {
+    if (ev === 'win') setTimeout(() => packWon(game), 650);
+    if (ev === 'lose') setTimeout(() => packLost(game), 650);
+  }});
+  armTimer(g, Math.min(30, 1 + Math.floor(n / 25)), P.diff);
+  g.start();
+  if (n === 1 && (id === 'twist' || id === 'shift')) toast(id === 'twist' ? 'Ringed arrows turn each time an arrow leaves' : 'Tap a grey tile to slide it out of the way');
+}
+function packWon(g){
+  const {pack, level} = session, P = PACKS[pack], key = 'pack:' + pack, pr = prog(key);
+  const t = g.elapsed, stars = g.mistakes === 0 ? 3 : g.mistakes === 1 ? 2 : 1, prevBest = pr.best[level];
+  pr.stars[level] = Math.max(pr.stars[level] || 0, stars);
+  pr.best[level] = Math.min(prevBest || Infinity, t);
+  if (level >= pr.unlocked) pr.unlocked = level + 1;
+  S.stats.cleared++; if (g.mistakes === 0) S.stats.perfect++; S.stats.mistakes += g.mistakes;
+  save(); sfx.win(); buzz([20,60,20,60,60]); window.LB?.submit();
+  award('first-clear', 'First untangle', '🪢');
+  if (g.mistakes === 0) award('flawless', 'Flawless clear', '✨');
+  if (pack === 'twist') award('twist', 'Swivel tamer', '🌀');
+  if (pack === 'shift') award('shift', 'Tile shifter', '🧱');
+  const last = level >= P.count;
+  if (last) award('pack-' + pack, `${P.label} pack complete`, '🏁');
+  openSheet(`<div class="stars">${[1,2,3].map(i => `<span class="${i <= stars ? '' : 'off'}">${STAR}</span>`).join('')}</div>
+    <h2>${last ? 'Pack complete!' : 'Board cleared!'}</h2><p class="sub">${P.label} · Level ${level}${prevBest && t < prevBest ? ' · New best!' : ''}</p>
+    <div class="kv"><div><b>${fmt(t)}</b><span>${g.timeLimit ? `OF ${fmt(g.timeLimit).replace(/\.\d$/, '')}` : 'TIME'}</span></div><div><b>${g.total}</b><span>ARROWS</span></div><div><b>${g.mistakes}</b><span>MISTAKES</span></div></div>
+    <div class="btns">${last ? '' : '<button class="btn primary" id="wNext">Next level</button>'}<div class="row"><button class="btn" id="wReplay">Replay</button><button class="btn" id="wHome">Home</button></div></div>`);
+  if (!last) $('#wNext').onclick = () => startPack(pack, level + 1);
+  $('#wReplay').onclick = () => startPack(pack, level);
+  $('#wHome').onclick = goHome;
+}
+function packLost(g){
+  S.stats.mistakes += g.mistakes; save(); sfx.lose(); buzz(200);
+  const {pack, level} = session;
+  openSheet(`<h2>${g.reason === 'time' ? "Time's up" : 'Out of hearts'}</h2><p class="sub">You cleared ${g.total - g.left} of ${g.total} arrows.</p>
+    <div class="btns"><button class="btn primary" id="lRetry">Try again</button><button class="btn" id="lHome">Home</button></div>`);
+  $('#lRetry').onclick = () => startPack(pack, level);
+  $('#lHome').onclick = goHome;
+}
+function renderPacks(){
+  if (!PACKS[S.pack]) S.pack = 'starter';
+  const id = S.pack, P = PACKS[id], pr = prog('pack:' + id), done = Math.min(P.count, pr.unlocked - 1);
+  $('#packChips').innerHTML = Object.entries(PACKS).map(([k, p]) => `<button class="chip ${k === id ? 'on' : ''}" data-p="${k}"><span class="dot" style="background:${p.color}"></span>${p.label}</button>`).join('');
+  const cur = Math.min(P.count, pr.unlocked);
+  if (packPage === null || packPage.id !== id) packPage = {id, page:Math.floor((cur - 1) / 60)};
+  const pages = Math.ceil(P.count / 60), pg = clamp(packPage.page, 0, pages - 1), from = pg * 60 + 1, to = Math.min(P.count, from + 59);
+  $('#packCard').innerHTML = `<h2>${P.label} <span style="color:var(--muted);font-weight:700;font-size:14px">${done} / ${P.count}</span></h2><p>${P.note}</p>
+    <button class="btn primary" id="packPlay" style="margin:12px 0">${done >= P.count ? 'Replay level 1' : `Play level ${cur}`}</button>
+    <div class="levels" id="packGrid">${Array.from({length:to - from + 1}, (_, i) => { const n = from + i, st = pr.stars[n] || 0, lock = n > pr.unlocked; return `<button class="lv ${lock ? 'lock' : ''} ${n === pr.unlocked ? 'cur' : ''}" data-pl="${n}" ${lock ? 'disabled' : ''}>${n}<span class="st">${lock ? '' : '★'.repeat(st) + '<span style="opacity:.25">' + '★'.repeat(3 - st) + '</span>'}</span></button>`; }).join('')}</div>
+    <div class="pager"><button class="btn sm" id="pgPrev" ${pg === 0 ? 'disabled' : ''} aria-label="Previous levels">‹</button><span>${from}–${to}</span><button class="btn sm" id="pgNext" ${pg >= pages - 1 ? 'disabled' : ''} aria-label="Next levels">›</button></div>`;
+  $('#packPlay').onclick = () => startPack(id, done >= P.count ? 1 : cur);
+  $('#pgPrev').onclick = () => { packPage.page = pg - 1; renderPacks(); };
+  $('#pgNext').onclick = () => { packPage.page = pg + 1; renderPacks(); };
+}
+
 /* ---------- single player ---------- */
 function startLevel(diff, level){
   closeSheet(); clearBoards();
@@ -1023,13 +1141,13 @@ function startLevel(diff, level){
   $('#restartBtn').style.display = '';
   $('#playTitle').textContent = `Level ${level} · ${PRESETS[diff].label}`;
   const boards = $('#boards'); boards.className = 'boards';
-  const panel = makePanel('', {showName:false, eraser:true});
+  const panel = makePanel('', {showName:false, eraser:true, wand:true, zoom:true});
   boards.appendChild(panel.el);
   enterPlay();
   fitCfg(cfg, panel.wrap, 22);
-  cfg.erasers = 1;
+  cfg.erasers = 1; cfg.wands = 1;
   if (!S.timer) panel.time.style.visibility = 'hidden';
-  const g = new Game(panel, cfg, {interactive:true, on:(ev, game) => {
+  const g = new Game(panel, cfg, {interactive:true, zoom:true, on:(ev, game) => {
     if (ev === 'win') setTimeout(() => levelWon(game), 650);
     if (ev === 'lose') setTimeout(() => levelLost(game), 650);
   }});
@@ -1186,7 +1304,7 @@ function passPlay(){
 /* ---------- endless ---------- */
 function startEndless(zen = false){
   closeSheet(); clearBoards();
-  session = {kind:'endless', zen, board:1, cleared:0, lives:5, hints:3, erasers:zen ? 3 : 1, arrows:0, time:0, mistakes:0, seed:(Math.random() * 2**31) | 0};
+  session = {kind:'endless', zen, board:1, cleared:0, lives:5, hints:3, erasers:zen ? 3 : 1, wands:zen ? 3 : 1, arrows:0, time:0, mistakes:0, seed:(Math.random() * 2**31) | 0};
   S.stats.endlessRuns++; save();
   $('#playBar').style.display = '';
   $('#restartBtn').style.display = 'none';
@@ -1198,16 +1316,16 @@ function endlessBoard(){
   clearBoards();
   $('#playTitle').textContent = `${s.zen ? 'Relaxed' : 'Endless'} · Board ${s.board}`;
   const boards = $('#boards'); boards.className = 'boards';
-  const panel = makePanel('', {showName:false, eraser:true});
+  const panel = makePanel('', {showName:false, eraser:true, wand:true, zoom:true});
   boards.appendChild(panel.el);
   const cfg = endlessCfg(s.board, s.seed);
   fitCfg(cfg, panel.wrap, 22);
-  cfg.lives = s.lives; cfg.maxLives = Math.max(5, s.lives); cfg.hints = s.hints; cfg.erasers = s.erasers; cfg.zen = s.zen;
-  const g = new Game(panel, cfg, {interactive:true, on:(ev, game) => {
+  cfg.lives = s.lives; cfg.maxLives = Math.max(5, s.lives); cfg.hints = s.hints; cfg.erasers = s.erasers; cfg.wands = s.wands; cfg.zen = s.zen;
+  const g = new Game(panel, cfg, {interactive:true, zoom:true, on:(ev, game) => {
     if (ev === 'clear') s.arrows++;
     if (ev === 'win'){
       s.cleared++; s.time += game.elapsed; s.mistakes += game.mistakes;
-      s.lives = game.lives; s.hints = game.hints; s.erasers = game.erasers;
+      s.lives = game.lives; s.hints = game.hints; s.erasers = game.erasers; s.wands = game.wands;
       const bonus = [];
       if (s.cleared % 4 === 0 && s.erasers < 5){ s.erasers++; bonus.push('+1 eraser'); }
       if (s.cleared % 5 === 0 && s.lives < 9){ s.lives++; bonus.push('+1 heart'); }
@@ -1283,13 +1401,13 @@ function startDaily(key){
   const d = dateOfKey(key);
   $('#playTitle').textContent = `Daily · ${d.getDate()} ${d.toLocaleString('en-GB', {month:'short'})} · ${PRESETS[diff].label}`;
   const boards = $('#boards'); boards.className = 'boards';
-  const panel = makePanel('', {showName:false, eraser:true});
+  const panel = makePanel('', {showName:false, eraser:true, wand:true, zoom:true});
   boards.appendChild(panel.el);
   enterPlay();
   fitCfg(cfg, panel.wrap, 22);
-  cfg.erasers = 1;
+  cfg.erasers = 1; cfg.wands = 1;
   if (!S.timer) panel.time.style.visibility = 'hidden';
-  const g = new Game(panel, cfg, {interactive:true, on:(ev, game) => {
+  const g = new Game(panel, cfg, {interactive:true, zoom:true, on:(ev, game) => {
     if (ev === 'win') setTimeout(() => dailyWon(game), 650);
     if (ev === 'lose') setTimeout(() => dailyLost(game), 650);
   }});
@@ -1354,6 +1472,7 @@ function renderHome(){
   $('#endlessSub').textContent = S.stats.endlessBest ? `Best run: ${S.stats.endlessBest} board${S.stats.endlessBest === 1 ? '' : 's'}. It gets harder every board.` : 'Board after board with no end. It gets harder every board.';
   renderCustom();
   renderDaily();
+  renderPacks();
   const maxShow = Math.max(24, P.unlocked + 11);
   $('#levelGrid').innerHTML = Array.from({length:maxShow}, (_, i) => {
     const n = i + 1, st = P.stars[n] || 0, lock = n > P.unlocked;
@@ -1426,6 +1545,8 @@ $('#calBtn').onclick = showCalendar;
 $('#diffChips').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.diff = b.dataset.d; save(); renderHome(); });
 $('#vDiffChips').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; S.vdiff = b.dataset.d; save(); renderHome(); if (b.dataset.d === 'custom') toast('Custom uses your sliders from the Play tab'); });
 $('#botChips').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b) return; S.bot = b.dataset.b; save(); renderHome(); });
+$('#packChips').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; S.pack = b.dataset.p; save(); renderPacks(); });
+$('#packCard').addEventListener('click', e => { const b = e.target.closest('[data-pl]'); if (!b || b.disabled) return; startPack(S.pack, +b.dataset.pl); });
 $('#levelGrid').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b || b.disabled) return; startLevel(S.diff, +b.dataset.l); });
 $('#rampTog').onclick = () => { S.ramp = !S.ramp; save(); renderHome(); };
 $('#customCard').addEventListener('input', e => {
@@ -1476,7 +1597,7 @@ async function cloudLoad(){
     if (!(await btEmbedded())) return;
     const d = await window.Baniantree.load();
     if (d && d.v === 1){
-      for (const [k, u] of Object.entries(d.unlocked || {})) if (PRESETS[k] && Number.isFinite(u)) prog(k).unlocked = Math.max(prog(k).unlocked, u);
+      for (const [k, u] of Object.entries(d.unlocked || {})) if ((PRESETS[k] || PACKS[k.replace(/^pack:/, '')]) && Number.isFinite(u)) prog(k).unlocked = Math.max(prog(k).unlocked, u);
       for (const [k, n] of Object.entries(d.stats || {})) if (k in S.stats && Number.isFinite(n)) S.stats[k] = Math.max(S.stats[k], n);
     }
     cloudReady = true;
