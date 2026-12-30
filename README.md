@@ -11,6 +11,7 @@ An original arrow puzzle game for phones and the web. The board is packed with b
 - **Swivels (Twist pack):** ringed one-cell arrows that turn a quarter clockwise every time any arrow leaves the board, so timing matters. Every Twist board has a swivel that starts blocked and can get stuck if cleared carelessly.
 - **Shift tiles (Shift pack):** grey tiles that never leave. Tap one to slide it the way its chevron points until it hits something; then it turns around. Every Shift board is impossible without moving a tile. On Twist and Shift boards the game warns you when there's no way out left, and hints follow a real solution.
 - **Boosters:** magic wand (plays up to five arrows of a real solution for you), eraser (lift any one arrow, even a blocked one) and zoom (pinch, mouse wheel or +/−, drag to pan). One wand and one eraser per level, pack level or daily; more in Endless and Relaxed.
+- **Ranks (global leaderboards):** the longest Endless run (today, this week, all time) and the fastest solve of today's daily puzzle, on the shared Baniantree leaderboards (`unknot-endless`, `unknot-daily`). `leaderboard.js` uses the Baniantree SDK: inside games.baniantreee.com scores post to the player's Baniantree account; on this site the SDK posts as a guest from this browser. Offline (or if the SDK can't load) the tab shows this device's bests and a friendly note; the all-time Endless best and today's daily time are posted again the next time the game opens online.
 - Six colour themes, sound and vibration. Every generated board can be fully cleared.
 
 Live: https://unknot-sandy.vercel.app
@@ -27,7 +28,7 @@ python3 -m http.server 5178
 
 ## Offline
 
-`sw.js` caches the page, `core.js` and all six level packs on the first visit, so everything except the Ranks tab (Firebase) plays with no connection: packs, levels, Endless, Relaxed, daily puzzle and Versus.
+`sw.js` caches the page, `core.js` and all six level packs on the first visit, so everything except the global Ranks list plays with no connection (offline, Ranks shows your bests on this device): packs, levels, Endless, Relaxed, daily puzzle and Versus.
 
 ## Tests
 

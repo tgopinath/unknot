@@ -2,11 +2,11 @@
    six level packs) is cached on install, so after one visit the whole game, including
    every pack level, plays with no connection. Same-origin files are network-first with
    a short timeout (so updates arrive when online) and fall back to the cache. The
-   Baniantree SDK and Firebase (Ranks tab) are optional extras: cached copies are used
+   Baniantree SDK (and the Firebase files it loads for the Ranks tab) are optional extras: cached copies are used
    when offline and the game runs without them. */
-const C = 'unknot-v5';
+const C = 'unknot-v6';
 const PACKS = ['starter', 'classic', 'tricky', 'master', 'twist', 'shift'].map(p => `levels/${p}.json`);
-const CORE = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icon.svg', 'leaderboard.js', 'firebase-config.js', ...PACKS];
+const CORE = ['./', 'index.html', 'core.js', 'manifest.webmanifest', 'icon.svg', 'leaderboard.js', ...PACKS];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 const timeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(r => { clearTimeout(t); res(r); }, err => { clearTimeout(t); rej(err); }); });

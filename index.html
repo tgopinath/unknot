@@ -226,7 +226,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .lb-me .lb-code{font-size:13px;color:var(--muted)}
 .lb-me .lb-code b{color:var(--accent);letter-spacing:.08em}
 .lb-add input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);padding:0 12px;outline:none;text-transform:uppercase}
-.lb-gbtn{background:#fff;color:#1f1f1f;margin-top:12px}
+.lb-sign a{color:var(--accent);font-weight:800}
 .how{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-top:10px;font-size:14px;color:var(--muted)}
 .how .n{width:26px;height:26px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-weight:900;color:var(--ink);font-size:13px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
@@ -1094,7 +1094,7 @@ function packWon(g){
   pr.best[level] = Math.min(prevBest || Infinity, t);
   if (level >= pr.unlocked) pr.unlocked = level + 1;
   S.stats.cleared++; if (g.mistakes === 0) S.stats.perfect++; S.stats.mistakes += g.mistakes;
-  save(); sfx.win(); buzz([20,60,20,60,60]); window.LB?.submit();
+  save(); sfx.win(); buzz([20,60,20,60,60]);
   award('first-clear', 'First untangle', '🪢');
   if (g.mistakes === 0) award('flawless', 'Flawless clear', '✨');
   if (pack === 'twist') award('twist', 'Swivel tamer', '🌀');
@@ -1179,7 +1179,7 @@ function levelWon(g){
   P.best[level] = Math.min(prevBest || Infinity, t);
   if (level >= P.unlocked) P.unlocked = level + 1;
   S.stats.cleared++; if (g.mistakes === 0) S.stats.perfect++; S.stats.mistakes += g.mistakes;
-  save(); sfx.win(); buzz([20,60,20,60,60]); window.LB?.submit();
+  save(); sfx.win(); buzz([20,60,20,60,60]);
   award('first-clear', 'First untangle', '🪢');
   if (g.mistakes === 0) award('flawless', 'Flawless clear', '✨');
   if (diff === 'expert') award('expert', 'Expert untangler', '🧠');
@@ -1350,7 +1350,7 @@ function endlessBoard(){
 function endlessOver(s){
   if (session !== s) return;
   if (s.zen) return;
-  window.LB?.submit();
+  if (s.cleared > 0) window.LB?.endless(s.cleared);
   btScore(s.cleared);
   if (s.cleared >= 5) award('endless-5', 'Marathon', '🏃');
   if (s.cleared >= 15) award('endless-15', 'Unstoppable', '🔥');
@@ -1418,6 +1418,7 @@ function startDaily(key){
 function dailyWon(g){
   const {key} = session, prev = S.daily[key];
   if (!prev || g.elapsed < prev.t) S.daily[key] = {t: Math.round(g.elapsed), m: g.mistakes};
+  window.LB?.daily(g.elapsed, key);
   S.stats.cleared++; if (g.mistakes === 0) S.stats.perfect++; S.stats.mistakes += g.mistakes;
   save(); sfx.win(); buzz([20,60,20,60,60]);
   const d = dateOfKey(key), md = monthDone(d.getFullYear(), d.getMonth());
