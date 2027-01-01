@@ -271,7 +271,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
         </button>
         <div class="sec-title">Puzzle packs</div>
-        <p style="color:var(--muted);font-size:13px;margin:0 4px 10px">3,100 boards in six packs. They are generated and curated by code, not drawn by hand: each one passed our quality filters and was proven clearable by a solver. Works offline.</p>
+        <p style="color:var(--muted);font-size:13px;margin:0 4px 10px">3,130 boards in seven packs. The Handmade pack's 30 boards were drawn by hand, cell by cell. The other six packs are generated and curated by code: each board passed our quality filters and was proven clearable by a solver. Works offline.</p>
         <div class="chips" id="packChips"></div>
         <div class="card" id="packCard"></div>
         <div class="sec-title">Difficulty</div>
@@ -636,7 +636,15 @@ class Game {
   freeArrows(){ return this.arrows.filter(a => !a.removed && !a.busy && a.kind !== 'tile' && this.ray(a).free); }
   snapshot(){ return {W:this.W, H:this.H, items:this.arrows.map(a => ({kind:a.kind || 'arrow', cells:a.cells, dir:a.dir, removed:a.removed}))}; }
   /* the next taps of a full solution from here (null = stuck, undefined = unknown) */
-  plan(){ return solve(this.snapshot(), {maxNodes:this.mech ? 40000 : 1e9}); }
+  plan(){
+    // keep following one plan while the player follows it: with shift tiles a fresh search
+    // after every tap could undo the last tap and send hints back and forth
+    if (this.planLeft) return this.planLeft.slice();
+    const m = solve(this.snapshot(), {maxNodes:this.mech ? 40000 : 1e9});
+    if (m) this.planLeft = m.slice();
+    return m;
+  }
+  noteMove(id){ if (this.planLeft) this.planLeft = this.planLeft[0] === id ? this.planLeft.slice(1) : null; }
   pick(px, py){
     const gx = (px - this.ox) / this.cs, gy = (py - this.oy) / this.cs;
     const cx = Math.floor(gx), cy = Math.floor(gy);
@@ -663,7 +671,7 @@ class Game {
     if (a.busy) return;
     const [x0, y0] = a.cells[0], [x1, y1] = tileTarget(this.W, this.H, Object.assign(new Int16Array(this.occ), {[y0*this.W+x0]:-1}), x0, y0, a.dir);
     this.occ[y0*this.W+x0] = -1; this.occ[y1*this.W+x1] = id;
-    a.cells = [[x1, y1]]; a.dir ^= 2;
+    a.cells = [[x1, y1]]; a.dir ^= 2; this.noteMove(id);
     if (x0 !== x1 || y0 !== y1){ this.anims.push({a, type:'slide', t:0, from:[x0, y0], to:[x1, y1]}); if (!this.opts.silent){ tone(300, 520, .12, 'triangle', .05); buzz(15); } }
     else if (!this.opts.silent) tone(240, 200, .08, 'sine', .04);
     if (this.hintId === id) this.hintId = -1;
@@ -695,7 +703,7 @@ class Game {
   erase(id){
     const a = this.arrows[id];
     if (!a || a.removed || a.busy || this.erasers <= 0) return;
-    this.erasers--; this.erasing = false;
+    this.erasers--; this.erasing = false; this.planLeft = null;
     a.removed = true;
     for (const [x,y] of a.cells) this.occ[y*this.W+x] = -1;
     this.left--; this.turnSwivels(); this.stuckSaid = false;
@@ -721,7 +729,7 @@ class Game {
     if (r.free){
       a.removed = true;
       for (const [x,y] of a.cells) this.occ[y*this.W+x] = -1;
-      this.left--; this.turnSwivels();
+      this.left--; this.turnSwivels(); this.noteMove(id);
       const extra = a.cells.length + Math.max(this.W, this.H) + 4;
       this.anims.push({a, type:'out', s:0, traj:this.trajectory(a, extra), speed: 16 + a.cells.length*1.2});
       this.sparkle(a);
@@ -1049,7 +1057,8 @@ function countdown(dual, done){
    3,100 stored levels in levels/*.json, made by tools/build-levels.mjs: generated with
    the same generator as everything else, kept only if they pass quality filters and the
    solver proves them clearable, then ordered easiest first. Generated and curated by
-   code, not drawn by hand. */
+   code. levels/handmade.json holds 30 boards drawn by hand in tools/handmade.txt
+   (checked and packed by tools/build-handmade.mjs), each with a name. */
 const PACKS = {
   starter:{label:'Starter', color:'#4ade80', count:600, lives:5, hints:5, diff:'easy', note:'Small, friendly boards to warm up.'},
   classic:{label:'Classic', color:'#facc15', count:700, lives:3, hints:3, diff:'medium', note:'Medium boards with longer, twistier arrows.'},
@@ -1057,10 +1066,12 @@ const PACKS = {
   master: {label:'Master',  color:'#f43f5e', count:500, lives:2, hints:1, diff:'expert', note:'The densest boards. Plan every move.'},
   twist:  {label:'Twist',   color:'#38bdf8', count:300, lives:3, hints:3, diff:'easy', note:'Swivels (ringed arrows) turn a quarter clockwise every time an arrow leaves. Pick your moment.'},
   shift:  {label:'Shift',   color:'#a78bfa', count:300, lives:3, hints:3, diff:'easy', note:'Grey shift tiles never leave. Tap one to slide it the way its chevron points; it stops at the first thing it hits and turns around.'},
+  handmade:{label:'Handmade', color:'#f472b6', count:30, lives:3, hints:3, diff:'medium', note:'30 boards drawn by hand, cell by cell: pictures, spirals and onions, plus swivel and shift-tile puzzles where the order of your taps matters.'},
 };
+const packNames = {};
 const packCache = {};
 function loadPack(id){
-  return packCache[id] ||= fetch(`levels/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => d.levels).catch(e => { delete packCache[id]; throw e; });
+  return packCache[id] ||= fetch(`levels/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => { if (d.names) packNames[id] = d.names; return d.levels; }).catch(e => { delete packCache[id]; throw e; });
 }
 let packPage = null;
 async function startPack(id, n){
@@ -1087,6 +1098,13 @@ async function startPack(id, n){
   armTimer(g, Math.min(30, 1 + Math.floor(n / 25)), P.diff);
   g.start();
   if (n === 1 && (id === 'twist' || id === 'shift')) toast(id === 'twist' ? 'Ringed arrows turn each time an arrow leaves' : 'Tap a grey tile to slide it out of the way');
+  else if (id === 'handmade'){
+    // the first hand-drawn board with swivels or tiles explains them; the others show the board's name
+    const b = L[n-1].split(':')[1], first = re => L.findIndex(l => re.test(l.split(':')[1])) === n - 1;
+    if (/[0-3]/.test(b) && first(/[0-3]/)) toast('Ringed arrows turn each time an arrow leaves');
+    else if (/[A-D]/.test(b) && first(/[A-D]/)) toast('Tap a grey tile to slide it out of the way');
+    else if (packNames.handmade && packNames.handmade[n-1]) toast(packNames.handmade[n-1]);
+  }
 }
 function packWon(g){
   const {pack, level} = session, P = PACKS[pack], key = 'pack:' + pack, pr = prog(key);

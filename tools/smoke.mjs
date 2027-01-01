@@ -24,7 +24,7 @@ await p.evaluate(() => localStorage.setItem('unknot.v1', JSON.stringify({ timed:
 await p.reload({ waitUntil: 'load' });
 await wait(500);
 
-ok(await p.locator('#packChips .chip').count() === 6, 'six pack chips on the home screen');
+ok(await p.locator('#packChips .chip').count() === 7, 'seven pack chips on the home screen');
 
 // tap the cell under item `id` of the current game with a real mouse click on the canvas
 async function tapItem(id) {
@@ -65,6 +65,17 @@ for (const id of ['starter', 'twist', 'shift']) {
   ok(saved === 2, `${id} progress saved (level 2 unlocked)`);
 }
 
+// every hand-drawn board clears with real taps (unlock them all first)
+await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('unknot.v1')); d.progress['pack:handmade'] = { unlocked: 31, stars: {}, best: {} }; localStorage.setItem('unknot.v1', JSON.stringify(d)); });
+let hmOk = 0;
+for (let n = 1; n <= 30; n++) {
+  await openPack('handmade', n);
+  await solveByTapping(); await wait(900);
+  const won = await p.evaluate(() => document.querySelector('#overlay.show h2')?.textContent || '');
+  if (/cleared|complete/i.test(won)) hmOk++; else console.log(`  handmade ${n}: "${won}"`);
+}
+ok(hmOk === 30, `all 30 Handmade boards cleared with real taps (${hmOk}/30)`);
+
 // boosters on a big board
 await openPack('master', 1);
 const before = await p.evaluate(() => [...window.__unknot.games][0].left);
@@ -101,7 +112,7 @@ await p.reload({ waitUntil: 'load' }); await wait(500);
 ok(await p.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page');
 await ctx.setOffline(true);
 await p.reload({ waitUntil: 'load' }); await wait(600);
-ok(await p.locator('#packChips .chip').count() === 6, 'home screen loads offline');
+ok(await p.locator('#packChips .chip').count() === 7, 'home screen loads offline');
 for (const id of ['tricky', 'twist']) {
   await p.click(`#packChips [data-p=${id}]`); await p.click('#packPlay'); await wait(500);
   ok(await p.evaluate(() => [...window.__unknot.games][0]?.total > 0), `${id} pack plays offline`);

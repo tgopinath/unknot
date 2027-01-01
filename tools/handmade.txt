@@ -1,0 +1,224 @@
+; Hand-drawn Unknot boards. One "# Name" line, then the board row by row.
+; Alphabet: . empty, n e s w body (next cell up/right/down/left), N E S W head,
+; 0-3 swivel, A-D shift tile. Check with: node tools/build-handmade.mjs --show
+
+# First tap
+eeE
+Www
+
+# Wait your turn
+eeE
+N..
+nWw
+
+# Corner
+eees
+N..S
+n.eE
+neeE
+
+# Pinwheel
+Wwws
+NeEs
+nWwS
+nWww
+
+# Gatekeeper
+..s..
+eEseE
+eEseE
+eEseE
+..S..
+eeeeE
+
+# Comb
+eeeeeE
+NsNsNs
+nsnsns
+nSnSnS
+Wwwwww
+
+# Crossroads
+eENNN
+Wwnnn
+eEneE
+NsneE
+nSnWw
+
+# Stairs
+WweEs
+WwN.S
+eEneE
+NeeE.
+neeeE
+
+# Heart
+.Ww.eE.
+NeeeeEN
+nWwwwwn
+.WwNeE.
+..nnn..
+...n...
+
+# Diamond
+...N...
+..enN..
+.eeEnw.
+eeeEeeE
+.esWww.
+..Ssw..
+...S...
+
+# House
+...N...
+..NnN..
+.Nn.nN.
+NneeEnN
+neeeeEn
+nWw.eEn
+neE.eEn
+
+# Smile
+.eeeeE.
+NWwwwws
+nN.N.Ns
+nnNnsns
+n.nnS.s
+ns...sS
+.SWwwS.
+
+# Ladder
+eeeeE
+NeeEs
+nWwws
+neeEs
+nWwws
+neeEs
+nWwwS
+
+# Pine
+...N...
+.eEneE.
+WwwnWww
+.eEneE.
+WwwnWww
+...n...
+..eeE..
+
+# Bricks
+eEeEeE
+WwWwWw
+eEeEeE
+WwWwWw
+NsNsNs
+nSnSnS
+
+# Onion
+Wwwwws
+NWwwss
+nNeEss
+nnWwSs
+nnWwwS
+nWwwww
+
+# Snail
+Wwwwwww
+eeeeeEn
+swwwwNn
+seeEnnn
+sneennn
+seeeeEn
+eeeeeen
+
+# Tick tock
+eeeE
+2220
+Wwww
+
+# Clock face
+Wwwws
+N0.0s
+n.3.s
+n3.1S
+nWwww
+
+# Gears
+eeeeE
+N001s
+n322S
+nWwww
+
+# Sliding door
+eEA.N
+..A.n
+WwB.n
+
+# Shuffle
+eeeEA
+NA...
+n.A..
+nA...
+nWwwA
+
+# Cogs
+eeeeeE
+N0eE1s
+n3..0s
+n3Ww2S
+nWwwww
+
+# Traffic
+eEeEA.
+NA..As
+n.AA.s
+nWwwwS
+
+# Deep onion
+Wwwwwwws
+NWwwwwss
+nNWwwsss
+nnNeEsss
+nnnWwSss
+nnnWwwSs
+nnWwwwwS
+nWwwwwww
+
+# Gear train
+eeeeeE
+111333
+Wwwwww
+
+# Music box
+Wwwwwws
+N0eeE1s
+n0.0.2s
+n3Www2S
+nWwwwww
+
+# Rush hour
+eEAeEA
+..B..A
+WwAWwB
+
+# Big snail
+Wwwwwwwww
+eeeeeeeEn
+swwwwwwNn
+ssWwwwnnn
+ssswwNnnn
+ssseennnn
+sSeeeennn
+seeeeeEnn
+eeeeeeeen
+
+# Grand onion
+Wwwwwwwwws
+NWwwwwwwss
+nNWwwwwsss
+nnNWwwssss
+nnnNeEssss
+nnnnWwSsss
+nnnnWwwSss
+nnnWwwwwSs
+nnWwwwwwwS
+nWwwwwwwww
